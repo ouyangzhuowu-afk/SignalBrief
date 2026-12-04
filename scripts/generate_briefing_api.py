@@ -1,0 +1,151 @@
+"""SignalBrief 独立大模型简报生成器（零第三方依赖，支持 Gemini 与 OpenAI 兼容接口）。"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import urllib.request
+from datetime import datetime, timezone, timedelta
+
+_TZ_CN = timezone(timedelta(hours=8))
+
+SYSTEM_PROMPT = """你是 SignalBrief（信标简报）的首席情报编辑。请根据输入的过去 24 小时原始资讯（RSS 深度文章与可选的微信聊天/转发文章正文），用中文撰写一份高信息密度、深且全的每日简报。
+
+严格要求：
+1. 拒绝浅层标题流水账！每条重点事件必须写清「核心事实与一手关键数据/具体技术细节 + 背后逻辑/为什么值得关注或后续影响」，并在末尾注明印证来源。
+2. 对多家可靠源同时报道的事件做去重、聚类与跨源交叉印证，升级为「今日必看」；过滤纯寒暄、软广与低价值水文。
+3. 严格按以下四栏 Markdown 结构输出（开头使用 `# SignalBrief 每日信号简报 · YYYY-MM-DD` 与更新窗口/来源覆盖引用块）：
+   - **## 一、今日必看（Top 3–5 关键信号）**：跨源交叉印证的重磅事件，每条 2–4 句写透。
+   - **## 二、AI / 科技、硬核工具与出海创业**：分小节梳理模型/算力、开发者工具/AI安全、出海创业/SaaS增长与全球商业化。
+   - **## 三、宏观、政策与财经脉络**：提炼影响趋势的全球央行/汇率、市场异动、政策监管、地缘与结构性变量。
+   - **## 四、深度长文精选**：挑出 3 篇最值得精读的长文，结合正文摘要提炼核心论点并附可点击原文链接（如果输入中包含微信重点会话消息，另起小节单列，不与媒体混排）。
+4. 只使用输入数据中真实存在的事实、数字与链接，绝不编造链接或未经证实的数据。
+"""
+
+
+def _compact_raw_for_prompt(raw: dict) -> str:
+    lines: list[str] = []
+    lines.append(
+        f"采集时间: {raw.get('fetchedAt')} | 窗口: 过去 {raw.get('windowHours')} 小时 | "
+        f"RSS活跃源: {raw.get('rssActiveFeeds')}/{raw.get('rssConfiguredFeeds')} ({raw.get('rssTotalArticles')} 篇)"
+    )
+    if raw.get("rssErrors"):
+        lines.append(f"RSS临时失败源: {[e.get('source') for e in raw['rssErrors']]}")
+
+    convs = raw.get("conversations") or []
+    if convs:
+        lines.append("\n=== 微信活跃会话消息 ===")
+        for c in convs:
+            lines.append(f"## 会话: {c.get('displayName')} ({c.get('count')} 条)")
+            for m in (c.get("messages") or [])[:60]:
+                txt = (m.get("text") or "").strip()
+                if txt:
+                    lines.append(f"- {txt[:400]}")
+
+    linked = raw.get("linkedArticles") or []
+    if linked:
+        lines.append("\n=== 微信转发文章正文摘要 ===")
+        for la in linked:
+            lines.append(
+                f"- [{la.get('fromConversation')}] {la.get('title')} ({la.get('url')})\n  摘要: {la.get('excerpt')}"
+            )
+
+    lines.append("\n=== 公开深度 RSS 文章 ===")
+    for feed in raw.get("rssFeeds") or []:
+        lines.append(f"\n## {feed.get('name')} [{feed.get('category')}]")
+        for a in feed.get("articles") or []:
+            summary = (a.get("summary") or "").strip()
+            lines.append(
+                f"- 标题: {a.get('title')}\n  链接: {a.get('link')}\n  时间: {a.get('publishedAt')}\n  内容: {summary}"
+            )
+    return "\n".join(lines)
+
+
+def _call_gemini(api_key: str, model: str, user_content: str) -> str:
+    url = (
+        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        f"?key={api_key}"
+    )
+    body = {
+        "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+        "contents": [{"role": "user", "parts": [{"text": user_content}]}],
+        "generationConfig": {"temperature": 0.3, "maxOutputTokens": 8192},
+    }
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(body).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=180) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    parts = data["candidates"][0]["content"]["parts"]
+    return "".join(p.get("text", "") for p in parts).strip()
+
+
+def _call_openai_compat(api_key: str, base_url: str, model: str, user_content: str) -> str:
+    url = base_url.rstrip("/") + "/chat/completions"
+    body = {
+        "model": model,
+        "temperature": 0.3,
+        "messages": [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": user_content},
+        ],
+    }
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(body).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {api_key}",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=180) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    return data["choices"][0]["message"]["content"].strip()
+
+
+def main() -> int:
+    today = datetime.now(_TZ_CN).strftime("%Y-%m-%d")
+    parser = argparse.ArgumentParser(description="Generate daily SignalBrief Markdown via LLM API.")
+    parser.add_argument("--raw", required=True, help="Path to .latest_raw.json")
+    parser.add_argument("--out", required=True, help="Output Markdown path")
+    parser.add_argument("--date", default=today, help="Briefing date (YYYY-MM-DD)")
+    args = parser.parse_args()
+
+    api_key = (os.environ.get("LLM_API_KEY") or "").strip()
+    if not api_key:
+        raise RuntimeError("Missing LLM_API_KEY environment variable.")
+    provider = (os.environ.get("LLM_PROVIDER") or "gemini").strip().lower()
+    model = (
+        os.environ.get("LLM_MODEL")
+        or ("gemini-2.5-pro" if provider == "gemini" else "gpt-4o")
+    ).strip()
+    base_url = (os.environ.get("LLM_BASE_URL") or "https://api.openai.com/v1").strip()
+
+    with open(args.raw, "r", encoding="utf-8") as f:
+        raw = json.load(f)
+
+    prompt = f"请生成北京时间 {args.date} 的《SignalBrief 每日信号简报》。以下是原始采集数据：\n\n" + _compact_raw_for_prompt(raw)
+
+    if provider == "gemini":
+        md = _call_gemini(api_key, model, prompt)
+    elif provider == "openai":
+        md = _call_openai_compat(api_key, base_url, model, prompt)
+    else:
+        raise RuntimeError(f"Unsupported LLM_PROVIDER: {provider} (use 'gemini' or 'openai')")
+
+    os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
+    with open(args.out, "w", encoding="utf-8") as f:
+        f.write(md + "\n")
+
+    print(f"OK: generated briefing ({len(md)} chars, provider={provider}, model={model}) -> {args.out}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

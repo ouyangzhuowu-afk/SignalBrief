@@ -1,0 +1,14 @@
+# Secrets & personal credentials (NEVER commit)
+qqmail_config.json
+config/qqmail_config.json
+mcp_config.json
+.env
+.env.*
+
+# Runtime caches & temporary raw data
+.latest_raw.json
+*.log
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

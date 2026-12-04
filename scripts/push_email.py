@@ -1,0 +1,331 @@
+import argparse
+import html
+import json
+import os
+import re
+import smtplib
+import sys
+from datetime import datetime, timezone, timedelta
+from email.header import Header
+from email.mime.multipart import MIMEMultipart
+from email.mime.text import MIMEText
+
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+CONFIG_PATH = os.path.join(SCRIPT_DIR, "qqmail_config.json")
+
+
+def load_config() -> dict:
+    env_email = (os.environ.get("QQMAIL_EMAIL") or "").strip()
+    env_auth = (os.environ.get("QQMAIL_AUTH_CODE") or "").strip()
+    env_to = (os.environ.get("QQMAIL_TO") or env_email).strip()
+    if env_email and env_auth:
+        return {"email": env_email, "auth_code": env_auth, "to_email": env_to}
+
+    cfg_candidates = [
+        CONFIG_PATH,
+        os.path.join(os.path.dirname(SCRIPT_DIR), "config", "qqmail_config.json"),
+    ]
+    cfg_path = next((p for p in cfg_candidates if os.path.exists(p)), CONFIG_PATH)
+    with open(cfg_path, "r", encoding="utf-8") as f:
+        cfg = json.load(f)
+    email = (cfg.get("email") or "").strip()
+    auth_code = (cfg.get("auth_code") or "").strip()
+    to_email = (cfg.get("to_email") or email).strip()
+    if not email or not auth_code:
+        raise RuntimeError(
+            "Missing 'email' or 'auth_code' (set QQMAIL_EMAIL / QQMAIL_AUTH_CODE env vars or qqmail_config.json)"
+        )
+    return {"email": email, "auth_code": auth_code, "to_email": to_email}
+
+
+def inline_md(text: str) -> str:
+    escaped = html.escape(text)
+    escaped = re.sub(
+        r"\[([^\]]+)\]\((https?://[^\s)]+)\)",
+        r'<a href="\2" style="color:#1d4ed8;text-decoration:underline;word-break:break-word;">\1</a>',
+        escaped,
+    )
+    escaped = re.sub(
+        r"\*\*([^*]+)\*\*",
+        r'<strong style="color:#111827;font-weight:600;">\1</strong>',
+        escaped,
+    )
+    escaped = re.sub(
+        r"(?<!\*)\*([^*\n]+)\*(?!\*)",
+        r'<span style="color:#6b7280;">\1</span>',
+        escaped,
+    )
+    escaped = re.sub(
+        r"`([^`]+)`",
+        r'<code style="background:#f3f4f6;color:#1f2937;padding:1px 5px;border-radius:4px;font-size:13.5px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">\1</code>',
+        escaped,
+    )
+    return escaped
+
+
+def render_callout(lines: list[str]) -> str:
+    joined = " ".join(lines)
+    is_warn = any(k in joined for k in ("提醒", "报错", "异常", "失败", "注意", "WinError"))
+    if is_warn:
+        bg, border, color = "#fffbeb", "#f59e0b", "#78350f"
+    else:
+        bg, border, color = "#f8fafc", "#cbd5e1", "#475569"
+    inner = "<br>".join(inline_md(x) for x in lines)
+    return (
+        f'<div style="margin:12px 0 16px;padding:12px 14px;background:{bg};'
+        f'border-left:3px solid {border};border-radius:0 8px 8px 0;'
+        f'color:{color};font-size:13.5px;line-height:1.68;">{inner}</div>'
+    )
+
+
+def md_to_html(md_text: str) -> str:
+    raw_lines = md_text.splitlines()
+    n = len(raw_lines)
+    i = 0
+    parts: list[str] = []
+
+    while i < n:
+        raw = raw_lines[i].rstrip()
+        stripped = raw.strip()
+
+        if not stripped:
+            i += 1
+            continue
+
+        if stripped == "---":
+            # Skip horizontal rule immediately before an H2 (H2 already has a clean section divider)
+            j = i + 1
+            while j < n and not raw_lines[j].strip():
+                j += 1
+            if j < n and raw_lines[j].strip().startswith("## "):
+                i += 1
+                continue
+            parts.append('<div style="border-top:1px solid #eef0f4;margin:20px 0;"></div>')
+            i += 1
+            continue
+
+        if stripped.startswith("# "):
+            title_text = stripped[2:].strip()
+            parts.append(
+                f'<h1 style="font-size:22px;font-weight:700;line-height:1.35;'
+                f'margin:0 0 14px;padding-bottom:12px;border-bottom:2px solid #111827;'
+                f'color:#111827;letter-spacing:-0.01em;">{inline_md(title_text)}</h1>'
+            )
+            i += 1
+            continue
+
+        if stripped.startswith("## "):
+            parts.append(
+                f'<h2 style="font-size:18px;font-weight:700;line-height:1.4;'
+                f'margin:28px 0 14px;padding:2px 0 8px 10px;'
+                f'border-left:4px solid #2563eb;border-bottom:1px solid #e5e7eb;'
+                f'color:#111827;">{inline_md(stripped[3:].strip())}</h2>'
+            )
+            i += 1
+            continue
+
+        if stripped.startswith("### "):
+            parts.append(
+                f'<h3 style="font-size:15.5px;font-weight:700;line-height:1.45;'
+                f'margin:22px 0 12px;color:#1d4ed8;">{inline_md(stripped[4:].strip())}</h3>'
+            )
+            i += 1
+            continue
+
+        if stripped.startswith("> "):
+            quote_lines = []
+            while i < n and raw_lines[i].strip().startswith("> "):
+                quote_lines.append(raw_lines[i].strip()[2:].strip())
+                i += 1
+            parts.append(render_callout(quote_lines))
+            continue
+
+        num_match = re.match(r"^(\d+)\.\s+(.*)$", stripped)
+        if num_match:
+            num = num_match.group(1)
+            head = num_match.group(2).strip()
+            body_lines: list[str] = []
+            i += 1
+            while i < n:
+                nxt_raw = raw_lines[i].rstrip()
+                nxt = nxt_raw.strip()
+                if not nxt:
+                    break
+                if (
+                    nxt == "---"
+                    or nxt.startswith("#")
+                    or nxt.startswith("> ")
+                    or re.match(r"^\d+\.\s+", nxt)
+                    or re.match(r"^[-*]\s+", nxt)
+                ):
+                    break
+                body_lines.append(nxt)
+                i += 1
+
+            block_html = [
+                f'<div style="font-size:16.5px;line-height:1.52;font-weight:600;color:#111827;">'
+                f'<span style="color:#2563eb;font-weight:700;margin-right:6px;">{num}.</span>'
+                f"{inline_md(head)}</div>"
+            ]
+            for bl in body_lines:
+                if re.match(r"^\*[^*]+\*$", bl):
+                    meta_text = bl[1:-1].strip()
+                    block_html.append(
+                        f'<div style="margin:6px 0 0;font-size:13px;line-height:1.55;color:#6b7280;">'
+                        f"{inline_md(meta_text)}</div>"
+                    )
+                else:
+                    block_html.append(
+                        f'<div style="margin:7px 0 0;font-size:15.5px;line-height:1.78;color:#374151;">'
+                        f"{inline_md(bl)}</div>"
+                    )
+            parts.append(
+                '<div style="margin:0 0 16px;padding:0 0 16px;border-bottom:1px solid #eef0f4;">'
+                + "".join(block_html)
+                + "</div>"
+            )
+            continue
+
+        bullet_match = re.match(r"^(\s*)[-*]\s+(.*)$", raw)
+        if bullet_match:
+            indent = len(bullet_match.group(1))
+            item_lines = [bullet_match.group(2).strip()]
+            i += 1
+            while i < n:
+                nxt_raw = raw_lines[i].rstrip()
+                nxt = nxt_raw.strip()
+                if not nxt:
+                    break
+                if (
+                    nxt == "---"
+                    or nxt.startswith("#")
+                    or nxt.startswith("> ")
+                    or re.match(r"^\d+\.\s+", nxt)
+                    or re.match(r"^\s*[-*]\s+", nxt_raw)
+                ):
+                    break
+                item_lines.append(nxt)
+                i += 1
+
+            rendered_lines = []
+            for idx, il in enumerate(item_lines):
+                if idx == 0:
+                    prefix = (
+                        '<span style="color:#2563eb;font-weight:700;margin-right:6px;">•</span>'
+                        if indent < 2
+                        else '<span style="color:#94a3b8;margin-right:6px;">◦</span>'
+                    )
+                    lead_match = re.match(r"^\*\*([^*]+)\*\*[：:]\s*(.+)$", il)
+                    if lead_match:
+                        lead_title = lead_match.group(1).strip()
+                        lead_body = lead_match.group(2).strip()
+                        rendered_lines.append(
+                            f'<div style="font-size:16px;line-height:1.5;font-weight:600;color:#111827;">'
+                            f"{prefix}{inline_md(lead_title)}</div>"
+                            f'<div style="margin:5px 0 0;font-size:15px;line-height:1.78;color:#374151;">'
+                            f"{inline_md(lead_body)}</div>"
+                        )
+                    else:
+                        rendered_lines.append(
+                            f'<div style="font-size:15.5px;line-height:1.72;color:#111827;">'
+                            f"{prefix}{inline_md(il)}</div>"
+                        )
+                elif re.match(r"^\*[^*]+\*$", il):
+                    rendered_lines.append(
+                        f'<div style="margin:5px 0 0;font-size:13px;line-height:1.55;color:#6b7280;">'
+                        f"{inline_md(il[1:-1].strip())}</div>"
+                    )
+                else:
+                    rendered_lines.append(
+                        f'<div style="margin:6px 0 0;font-size:15px;line-height:1.78;color:#374151;">'
+                        f"{inline_md(il)}</div>"
+                    )
+
+            if indent >= 2:
+                parts.append(
+                    '<div style="margin:0 0 12px 10px;padding:2px 0 2px 12px;'
+                    'border-left:2px solid #e2e8f0;font-size:15px;line-height:1.75;color:#374151;'
+                    'box-sizing:border-box;">'
+                    + "".join(rendered_lines)
+                    + "</div>"
+                )
+            else:
+                parts.append(
+                    '<div style="margin:0 0 14px;padding:0 0 14px;'
+                    'border-bottom:1px solid #f1f3f5;font-size:15.5px;line-height:1.78;color:#262930;'
+                    'box-sizing:border-box;">'
+                    + "".join(rendered_lines)
+                    + "</div>"
+                )
+            continue
+
+        parts.append(
+            f'<p style="margin:10px 0;font-size:15.5px;line-height:1.78;color:#374151;">'
+            f"{inline_md(stripped)}</p>"
+        )
+        i += 1
+
+    body = "\n".join(parts)
+    return (
+        '<!DOCTYPE html><html lang="zh-CN"><head>'
+        '<meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1.0">'
+        '<meta name="x-apple-disable-message-reformatting">'
+        "<style>"
+        "*{box-sizing:border-box;}"
+        "html,body{margin:0;padding:0;width:100%;max-width:100%;overflow-x:hidden;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;}"
+        "@media only screen and (min-width:600px){"
+        ".outer-wrap{padding:24px 16px !important;background:#f3f4f6 !important;}"
+        ".card-wrap{padding:32px 36px !important;border-radius:12px !important;box-shadow:0 1px 4px rgba(0,0,0,0.06) !important;}"
+        "}"
+        "</style></head>"
+        '<body style="margin:0;padding:0;width:100%;background:#ffffff;'
+        'font-family:-apple-system,BlinkMacSystemFont,PingFang SC,Hiragino Sans GB,Microsoft YaHei,Segoe UI,sans-serif;'
+        'color:#262930;font-size:16px;line-height:1.78;word-break:break-word;overflow-wrap:break-word;">'
+        '<div class="outer-wrap" style="margin:0;padding:0;width:100%;background:#ffffff;box-sizing:border-box;">'
+        '<div class="card-wrap" style="width:100%;max-width:640px;margin:0 auto;background:#ffffff;'
+        'padding:18px 16px 28px;box-sizing:border-box;">'
+        f"{body}"
+        "</div></div></body></html>"
+    )
+
+
+def main() -> int:
+    tz_cn = timezone(timedelta(hours=8))
+    today = datetime.now(tz_cn).strftime("%Y-%m-%d")
+    parser = argparse.ArgumentParser(description="Send daily briefing to QQ Mail via SMTP SSL.")
+    parser.add_argument(
+        "--file",
+        default=os.path.expanduser(rf"~\Documents\DailyBriefing\{today}.md"),
+        help="Markdown file to send",
+    )
+    parser.add_argument(
+        "--title",
+        default=f"每日可靠信息源简报 · {today}",
+        help="Email subject",
+    )
+    args = parser.parse_args()
+
+    cfg = load_config()
+    with open(args.file, "r", encoding="utf-8") as f:
+        md_content = f.read().strip()
+    if not md_content:
+        raise RuntimeError(f"Briefing file is empty: {args.file}")
+
+    msg = MIMEMultipart("alternative")
+    msg["From"] = cfg["email"]
+    msg["To"] = cfg["to_email"]
+    msg["Subject"] = Header(args.title, "utf-8")
+    msg.attach(MIMEText(md_content, "plain", "utf-8"))
+    msg.attach(MIMEText(md_to_html(md_content), "html", "utf-8"))
+
+    with smtplib.SMTP_SSL("smtp.qq.com", 465, timeout=20) as server:
+        server.login(cfg["email"], cfg["auth_code"])
+        server.sendmail(cfg["email"], [cfg["to_email"]], msg.as_string())
+
+    print(f"OK: sent '{args.title}' to {cfg['to_email']} via QQ Mail SMTP")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,22 @@
+{
+  "builtin": "schedule",
+  "restart_policy": "always",
+  "args": [
+    "CRON_TZ=Asia/Shanghai 0 10 * * *",
+    "agentapi",
+    "new-conversation",
+    "--model=gemini-4-neon-high",
+    "--",
+    "请生成今天的《SignalBrief 每日信号简报》（北京时间过去 24 小时内的新增内容），严格按以下步骤执行：\n\n1. 先运行本地数据拉取脚本：\n   `python C:\\Users\\<YOUR_USERNAME>\\.gemini\\config\\sidecars\\signal-brief\\fetch_briefing.py --hours 24 <FETCH_FLAGS>`\n   该脚本会自动拉取 `rss_sources.json` 中配置的 44 个公开可靠深度信息源（若开启了本机微信扩展则会同时拉取用户本人授权的本地会话），并写入 `C:/Users/<YOUR_USERNAME>/Documents/SignalBrief/.latest_raw.json`。\n2. 读取 `C:/Users/<YOUR_USERNAME>/Documents/SignalBrief/.latest_raw.json`。\n3. 对收集到的全部内容做去重、按事件/主题聚类与跨源交叉印证（多家可靠源同时报道的升级为重点信号），过滤广告与水文。\n4. 用中文按固定四栏结构撰写高信息密度、深且全的简报（拒绝浅层标题流水账，优先保留一手关键数字、具体产品/技术细节、商业逻辑与因果脉络）：\n   - **一、今日必看（Top 3–5 关键信号）**：跨源交叉印证的重要事件，每条 2–3 句话讲透「核心事实与关键数据 + 为什么值得关注/后续影响」，标明印证来源。\n   - **二、AI / 科技、硬核工具与出海创业**：聚焦新模型、新工具、芯片与产业变化，以及全球新产品、出海创业、SaaS 增长与商业化动向，突出具体架构/数据/商业化打法。\n   - **三、宏观、政策与财经脉络**：提炼影响趋势的政策、地缘、资本市场与宏观数据脉络。\n   - **四、深度长文精选**：挑出 3 篇最值得精读的长文（结合长摘要写出核心论点，附可点击原文链接）。\n5. 将完整简报以 Markdown 格式保存到 `C:/Users/<YOUR_USERNAME>/Documents/SignalBrief/YYYY-MM-DD.md`（使用当天北京时间日期，覆盖同名文件）。\n6. 如果已配置 QQ 邮箱推送（`qqmail_config.json` 中已填入真实邮箱与授权码），运行推送脚本将当天简报同步发送到邮箱：\n   `python C:\\Users\\<YOUR_USERNAME>\\.gemini\\config\\sidecars\\signal-brief\\push_email.py --file \"C:\\Users\\<YOUR_USERNAME>\\Documents\\SignalBrief\\YYYY-MM-DD.md\" --title \"SignalBrief 每日信号简报 · YYYY-MM-DD\"`\n7. 最后在回复中直接呈现简报内容、附上本地归档文件链接，并汇报邮件推送是否成功。"
+  ],
+  "description": "每天上午 10:00（Asia/Shanghai）自动采集 44 个全球可靠深度信息源过去 24 小时新内容，生成四栏高密度简报并可选推送至邮箱。",
+  "display_name": "SignalBrief 每日信号简报",
+  "agent_permissions": {
+    "access_grants": [
+      "command(python C:\\Users\\<YOUR_USERNAME>\\.gemini\\config\\sidecars\\signal-brief\\fetch_briefing.py)",
+      "command(python C:\\Users\\<YOUR_USERNAME>\\.gemini\\config\\sidecars\\signal-brief\\push_email.py)",
+      "read_file(C:/Users/<YOUR_USERNAME>/Documents/SignalBrief)",
+      "write_file(C:/Users/<YOUR_USERNAME>/Documents/SignalBrief)"
+    ]
+  }
+}

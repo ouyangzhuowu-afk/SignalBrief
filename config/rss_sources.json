@@ -1,0 +1,268 @@
+{
+  "feeds": [
+    {
+      "name": "量子位",
+      "category": "ai_tech",
+      "url": "https://www.qbitai.com/feed",
+      "maxItems": 10
+    },
+    {
+      "name": "虎嗅APP",
+      "category": "ai_tech",
+      "url": "https://rss.huxiu.com/",
+      "maxItems": 10
+    },
+    {
+      "name": "极客公园",
+      "category": "ai_tech",
+      "url": "https://www.geekpark.net/rss",
+      "maxItems": 10
+    },
+    {
+      "name": "InfoQ中文",
+      "category": "ai_tech",
+      "url": "https://www.infoq.cn/feed",
+      "maxItems": 8
+    },
+    {
+      "name": "NVIDIA Blog",
+      "category": "ai_tech",
+      "url": "https://blogs.nvidia.com/feed/",
+      "maxItems": 8
+    },
+    {
+      "name": "OpenAI News",
+      "category": "ai_tech",
+      "url": "https://openai.com/news/rss.xml",
+      "maxItems": 8
+    },
+    {
+      "name": "Google AI Blog",
+      "category": "ai_tech",
+      "url": "https://blog.google/technology/ai/rss/",
+      "maxItems": 6
+    },
+    {
+      "name": "Hugging Face Blog",
+      "category": "ai_tech",
+      "url": "https://huggingface.co/blog/feed.xml",
+      "maxItems": 8
+    },
+    {
+      "name": "TechCrunch AI",
+      "category": "ai_tech",
+      "url": "https://techcrunch.com/category/artificial-intelligence/feed/",
+      "maxItems": 12
+    },
+    {
+      "name": "The Verge AI",
+      "category": "ai_tech",
+      "url": "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml",
+      "maxItems": 8
+    },
+    {
+      "name": "Wired AI",
+      "category": "ai_tech",
+      "url": "https://www.wired.com/feed/tag/ai/latest/rss",
+      "maxItems": 6
+    },
+    {
+      "name": "WSJ Tech",
+      "category": "ai_tech",
+      "url": "https://feeds.content.dowjones.io/public/rss/RSSWSJD",
+      "maxItems": 10
+    },
+    {
+      "name": "Ben's Bites",
+      "category": "ai_tech",
+      "url": "https://www.bensbites.com/feed",
+      "maxItems": 6
+    },
+    {
+      "name": "Simon Willison",
+      "category": "ai_tech",
+      "url": "https://simonwillison.net/atom/everything/",
+      "maxItems": 8
+    },
+    {
+      "name": "Hacker News 热门",
+      "category": "ai_tech",
+      "url": "https://news.ycombinator.com/rss",
+      "maxItems": 10
+    },
+    {
+      "name": "Ars Technica",
+      "category": "ai_tech",
+      "url": "https://feeds.arstechnica.com/arstechnica/technology-lab",
+      "maxItems": 8
+    },
+    {
+      "name": "Solidot奇客",
+      "category": "ai_tech",
+      "url": "https://www.solidot.org/index.rss",
+      "maxItems": 10
+    },
+    {
+      "name": "少数派",
+      "category": "ai_tech",
+      "url": "https://sspai.com/feed",
+      "maxItems": 8
+    },
+    {
+      "name": "爱范儿",
+      "category": "ai_tech",
+      "url": "https://www.ifanr.com/feed",
+      "maxItems": 8
+    },
+    {
+      "name": "IT之家",
+      "category": "ai_tech",
+      "url": "https://www.ithome.com/rss/",
+      "maxItems": 15
+    },
+    {
+      "name": "Bloomberg Markets",
+      "category": "macro_finance",
+      "url": "https://feeds.bloomberg.com/markets/news.rss",
+      "maxItems": 15
+    },
+    {
+      "name": "WSJ Markets",
+      "category": "macro_finance",
+      "url": "https://feeds.content.dowjones.io/public/rss/RSSMarketsMain",
+      "maxItems": 10
+    },
+    {
+      "name": "FT中文网",
+      "category": "macro_finance",
+      "url": "https://www.ftchinese.com/rss/feed",
+      "maxItems": 10
+    },
+    {
+      "name": "CNBC Markets",
+      "category": "macro_finance",
+      "url": "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20910258",
+      "maxItems": 10
+    },
+    {
+      "name": "BBC中文",
+      "category": "macro_finance",
+      "url": "https://feeds.bbci.co.uk/zhongwen/simp/rss.xml",
+      "maxItems": 10
+    },
+    {
+      "name": "中国新闻网-财经",
+      "category": "macro_finance",
+      "url": "https://www.chinanews.com.cn/rss/finance.xml",
+      "maxItems": 12
+    },
+    {
+      "name": "中国新闻网-时政",
+      "category": "macro_finance",
+      "url": "https://www.chinanews.com.cn/rss/scroll-news.xml",
+      "maxItems": 10
+    },
+    {
+      "name": "Stratechery",
+      "category": "longform",
+      "url": "https://stratechery.com/feed/",
+      "maxItems": 5
+    },
+    {
+      "name": "Import AI",
+      "category": "longform",
+      "url": "https://importai.substack.com/feed",
+      "maxItems": 4
+    },
+    {
+      "name": "One Useful Thing",
+      "category": "longform",
+      "url": "https://www.oneusefulthing.org/feed",
+      "maxItems": 4
+    },
+    {
+      "name": "MIT Technology Review",
+      "category": "longform",
+      "url": "https://www.technologyreview.com/feed/",
+      "maxItems": 8
+    },
+    {
+      "name": "The Economist Finance",
+      "category": "longform",
+      "url": "https://www.economist.com/finance-and-economics/rss.xml",
+      "maxItems": 8
+    },
+    {
+      "name": "阮一峰科技周刊",
+      "category": "longform",
+      "url": "https://www.ruanyifeng.com/blog/atom.xml",
+      "maxItems": 5
+    },
+    {
+      "name": "硅谷101",
+      "category": "longform",
+      "url": "https://feeds.fireside.fm/sv101/rss",
+      "maxItems": 3
+    },
+    {
+      "name": "白鲸出海",
+      "category": "global_startup",
+      "url": "https://www.baijing.cn/rss",
+      "maxItems": 8
+    },
+    {
+      "name": "Not Boring",
+      "category": "global_startup",
+      "url": "https://www.notboring.co/feed",
+      "maxItems": 4
+    },
+    {
+      "name": "Product Hunt",
+      "category": "global_startup",
+      "url": "https://www.producthunt.com/feed",
+      "maxItems": 8
+    },
+    {
+      "name": "Stripe Blog",
+      "category": "global_startup",
+      "url": "https://stripe.com/blog/feed.rss",
+      "maxItems": 5
+    },
+    {
+      "name": "a16z",
+      "category": "global_startup",
+      "url": "https://a16z.substack.com/feed",
+      "maxItems": 5
+    },
+    {
+      "name": "Lenny's Newsletter",
+      "category": "global_startup",
+      "url": "https://www.lennysnewsletter.com/feed",
+      "maxItems": 5
+    },
+    {
+      "name": "Y Combinator Blog",
+      "category": "global_startup",
+      "url": "https://www.ycombinator.com/blog/rss/",
+      "maxItems": 5
+    },
+    {
+      "name": "SaaStr",
+      "category": "global_startup",
+      "url": "https://www.saastr.com/feed/",
+      "maxItems": 6
+    },
+    {
+      "name": "Rest of World",
+      "category": "global_startup",
+      "url": "https://restofworld.org/feed/latest/",
+      "maxItems": 6
+    },
+    {
+      "name": "Tech in Asia",
+      "category": "global_startup",
+      "url": "https://www.techinasia.com/feed",
+      "maxItems": 8
+    }
+  ]
+}
