@@ -7,6 +7,8 @@ mcp_config.json
 
 # Runtime caches & temporary raw data
 .latest_raw.json
+outputs/.latest_raw.json
+outputs/today_for_chat_*.txt
 *.log
 __pycache__/
 *.pyc

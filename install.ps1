@@ -1,12 +1,25 @@
 ﻿<#
 .SYNOPSIS
-  SignalBrief Windows 一键安装脚本（默认纯可靠信息源模式，零微信/WeFlow 依赖）
+  SignalBrief Windows 全生态一键安装脚本
 .DESCRIPTION
-  将核心脚本与 44 个精选可靠深度 RSS 源部署到 ~/.gemini/config/sidecars/signal-brief，
-  自动填入当前 Windows 用户名生成 sidecar.json，并在未配置邮箱时创建 qqmail_config.json 模板。
-  如需同时读取本人本机微信聊天（进阶可选），请加参数 -EnableWeChat。
+  一键将 SignalBrief（44 个精选全球可靠深度信息源）安装到主流 AI Agent：
+  - Claude Code (~/.claude/skills/signal-brief + /signal-brief 命令)
+  - OpenAI Codex / 通用 Agent Skills (~/.agents/skills/signal-brief)
+  - 腾讯 WorkBuddy (~/.workbuddy/skills/signal-brief)
+  - Antigravity (~/.gemini/config/sidecars/signal-brief 每天 10:00 自动定时，检测到已安装时自动部署)
+
+  默认采用纯 44 个可靠信息源模式（零微信/WeFlow 依赖）。
+  示例：
+    .\install.ps1                       # 默认安装全部 Agent 技能 + 自动检测 Antigravity 定时
+    .\install.ps1 -Target claude        # 仅安装到 Claude Code
+    .\install.ps1 -Target codex         # 仅安装到 Codex
+    .\install.ps1 -Target workbuddy     # 仅安装到 WorkBuddy
+    .\install.ps1 -Target antigravity   # 仅安装到 Antigravity 定时任务
+    .\install.ps1 -EnableWeChat         # 进阶：启用本机微信扩展
 #>
 param(
+    [ValidateSet("all", "antigravity", "claude", "codex", "workbuddy")]
+    [string]$Target = "all",
     [switch]$EnableWeChat
 )
 
@@ -15,41 +28,92 @@ $OutputEncoding = [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($f
 $env:PYTHONUTF8 = "1"
 
 $RepoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
-$TargetDir = Join-Path $env:USERPROFILE ".gemini\config\sidecars\signal-brief"
 $OutputDir = Join-Path $env:USERPROFILE "Documents\SignalBrief"
 $FetchFlags = if ($EnableWeChat) { "" } else { "--rss-only" }
 
-Write-Host "==> 1. 创建安装与归档目录..." -ForegroundColor Cyan
-New-Item -ItemType Directory -Force -Path $TargetDir, $OutputDir | Out-Null
+function Install-SelfContainedSkill([string]$DestDir) {
+    $ScriptsDir = Join-Path $DestDir "scripts"
+    $ConfigDir = Join-Path $DestDir "config"
+    New-Item -ItemType Directory -Force -Path $ScriptsDir, $ConfigDir | Out-Null
 
-Write-Host "==> 2. 复制核心脚本与 44 个可靠信息源配置..." -ForegroundColor Cyan
-Copy-Item (Join-Path $RepoRoot "scripts\fetch_briefing.py") (Join-Path $TargetDir "fetch_briefing.py") -Force
-Copy-Item (Join-Path $RepoRoot "scripts\weflow_ensure.py") (Join-Path $TargetDir "weflow_ensure.py") -Force
-Copy-Item (Join-Path $RepoRoot "scripts\push_email.py") (Join-Path $TargetDir "push_email.py") -Force
-Copy-Item (Join-Path $RepoRoot "scripts\doctor.py") (Join-Path $TargetDir "doctor.py") -Force
-Copy-Item (Join-Path $RepoRoot "config\rss_sources.json") (Join-Path $TargetDir "rss_sources.json") -Force
-
-Write-Host "==> 3. 生成本机 Antigravity 定时任务配置 (sidecar.json)..." -ForegroundColor Cyan
-$SidecarTemplate = Get-Content (Join-Path $RepoRoot "config\sidecar.example.json") -Raw -Encoding UTF8
-$SidecarRendered = $SidecarTemplate.Replace("<YOUR_USERNAME>", $env:USERNAME).Replace(" <FETCH_FLAGS>", $(if ($FetchFlags) { " $FetchFlags" } else { "" }))
-$SidecarTarget = Join-Path $TargetDir "sidecar.json"
-[System.IO.File]::WriteAllText($SidecarTarget, $SidecarRendered, [System.Text.UTF8Encoding]::new($false))
-Write-Host "    已写入: $SidecarTarget （模式: $(if ($EnableWeChat) { '可靠信息源 + 本机微信扩展' } else { '纯 44 个可靠信息源（推荐）' })）" -ForegroundColor Green
-
-Write-Host "==> 4. 检查 QQ 邮箱推送配置（可选）..." -ForegroundColor Cyan
-$MailTarget = Join-Path $TargetDir "qqmail_config.json"
-if (-not (Test-Path $MailTarget)) {
-    Copy-Item (Join-Path $RepoRoot "config\qqmail_config.example.json") $MailTarget
-    Write-Host "    已创建模板: $MailTarget （如需每日邮件推送，请填入你自己的 QQ 邮箱和 16 位 SMTP 授权码）" -ForegroundColor Yellow
-} else {
-    Write-Host "    已保留你现有的 qqmail_config.json" -ForegroundColor Green
+    Copy-Item (Join-Path $RepoRoot "skills\signal-brief\SKILL.md") (Join-Path $DestDir "SKILL.md") -Force
+    Copy-Item (Join-Path $RepoRoot "scripts\fetch_briefing.py") (Join-Path $ScriptsDir "fetch_briefing.py") -Force
+    Copy-Item (Join-Path $RepoRoot "scripts\weflow_ensure.py") (Join-Path $ScriptsDir "weflow_ensure.py") -Force
+    Copy-Item (Join-Path $RepoRoot "scripts\push_email.py") (Join-Path $ScriptsDir "push_email.py") -Force
+    Copy-Item (Join-Path $RepoRoot "scripts\doctor.py") (Join-Path $ScriptsDir "doctor.py") -Force
+    Copy-Item (Join-Path $RepoRoot "config\rss_sources.json") (Join-Path $ConfigDir "rss_sources.json") -Force
 }
 
-Write-Host "==> 5. 运行环境自检..." -ForegroundColor Cyan
+New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
+
+# 1. Codex / Antigravity / Open Agent Skills (~/.agents/skills/signal-brief)
+if ($Target -in @("all", "codex", "antigravity")) {
+    $AgentsSkillDir = Join-Path $env:USERPROFILE ".agents\skills\signal-brief"
+    Install-SelfContainedSkill $AgentsSkillDir
+    Write-Host "[OK] Codex / 通用 Agent Skill 已安装: $AgentsSkillDir" -ForegroundColor Green
+}
+
+# 2. Claude Code (~/.claude/skills/signal-brief + ~/.claude/commands/signal-brief.md)
+if ($Target -in @("all", "claude")) {
+    $ClaudeSkillDir = Join-Path $env:USERPROFILE ".claude\skills\signal-brief"
+    $ClaudeCmdDir = Join-Path $env:USERPROFILE ".claude\commands"
+    Install-SelfContainedSkill $ClaudeSkillDir
+    New-Item -ItemType Directory -Force -Path $ClaudeCmdDir | Out-Null
+    $CmdContent = @"
+---
+description: 生成今天的《SignalBrief 每日信号简报》（44 个全球可靠深度信息源）
+---
+
+请严格按照 `~/.claude/skills/signal-brief/SKILL.md` 执行：
+1. 运行 `python "$($ClaudeSkillDir)\scripts\fetch_briefing.py" --hours 24 --rss-only --rss-config "$($ClaudeSkillDir)\config\rss_sources.json" --out "$($OutputDir)\.latest_raw.json"`。
+2. 读取 `$($OutputDir)\.latest_raw.json`，去重、聚类并跨源交叉印证。
+3. 按固定四栏高密度中文结构撰写简报，保存为 `$($OutputDir)\YYYY-MM-DD.md`（当天北京时间），如已配置 QQ 邮箱则调用 `push_email.py` 推送，并在对话中直接呈现。
+"@
+    [System.IO.File]::WriteAllText((Join-Path $ClaudeCmdDir "signal-brief.md"), $CmdContent, [System.Text.UTF8Encoding]::new($false))
+    Write-Host "[OK] Claude Code Skill 与 /signal-brief 命令已安装: $ClaudeSkillDir" -ForegroundColor Green
+}
+
+# 3. 腾讯 WorkBuddy (~/.workbuddy/skills/signal-brief)
+if ($Target -in @("all", "workbuddy")) {
+    $WbSkillDir = Join-Path $env:USERPROFILE ".workbuddy\skills\signal-brief"
+    Install-SelfContainedSkill $WbSkillDir
+    Write-Host "[OK] WorkBuddy Skill 已安装: $WbSkillDir" -ForegroundColor Green
+}
+
+# 4. Antigravity 每日 10:00 自动定时 Sidecar
+$HasGemini = Test-Path (Join-Path $env:USERPROFILE ".gemini")
+if ($Target -eq "antigravity" -or ($Target -eq "all" -and $HasGemini)) {
+    $SidecarDir = Join-Path $env:USERPROFILE ".gemini\config\sidecars\signal-brief"
+    New-Item -ItemType Directory -Force -Path $SidecarDir | Out-Null
+
+    Copy-Item (Join-Path $RepoRoot "scripts\fetch_briefing.py") (Join-Path $SidecarDir "fetch_briefing.py") -Force
+    Copy-Item (Join-Path $RepoRoot "scripts\weflow_ensure.py") (Join-Path $SidecarDir "weflow_ensure.py") -Force
+    Copy-Item (Join-Path $RepoRoot "scripts\push_email.py") (Join-Path $SidecarDir "push_email.py") -Force
+    Copy-Item (Join-Path $RepoRoot "scripts\doctor.py") (Join-Path $SidecarDir "doctor.py") -Force
+    Copy-Item (Join-Path $RepoRoot "config\rss_sources.json") (Join-Path $SidecarDir "rss_sources.json") -Force
+
+    $SidecarTemplate = Get-Content (Join-Path $RepoRoot "config\sidecar.example.json") -Raw -Encoding UTF8
+    $SidecarRendered = $SidecarTemplate.Replace("<YOUR_USERNAME>", $env:USERNAME).Replace(" <FETCH_FLAGS>", $(if ($FetchFlags) { " $FetchFlags" } else { "" }))
+    [System.IO.File]::WriteAllText((Join-Path $SidecarDir "sidecar.json"), $SidecarRendered, [System.Text.UTF8Encoding]::new($false))
+
+    $MailTarget = Join-Path $SidecarDir "qqmail_config.json"
+    if (-not (Test-Path $MailTarget)) {
+        Copy-Item (Join-Path $RepoRoot "config\qqmail_config.example.json") $MailTarget
+        Write-Host "[INFO] 已创建 QQ 邮箱配置模板: $MailTarget （可选，填入授权码即可每日邮件推送）" -ForegroundColor Yellow
+    }
+    Write-Host "[OK] Antigravity 每天 10:00 自动定时任务已安装: $SidecarDir" -ForegroundColor Green
+}
+
+Write-Host "`n==> 运行环境自检..." -ForegroundColor Cyan
 if ($EnableWeChat) {
-    python (Join-Path $TargetDir "doctor.py") --quick
+    python (Join-Path $RepoRoot "scripts\doctor.py") --quick
 } else {
-    python (Join-Path $TargetDir "doctor.py") --quick --rss-only
+    python (Join-Path $RepoRoot "scripts\doctor.py") --quick --rss-only
 }
 
-Write-Host "`n安装完成！重启 Antigravity 后，每天上午 10:00 将自动生成简报并保存到: $OutputDir" -ForegroundColor Green
+Write-Host "`n全部安装完成！使用方式：" -ForegroundColor Green
+Write-Host "  - Claude Code : 任意目录输入 /signal-brief，或在仓库内输入 /briefing"
+Write-Host "  - Codex       : 直接说「生成今天的 SignalBrief 简报」"
+Write-Host "  - WorkBuddy   : 直接说「生成今天的 SignalBrief 简报」（或去技能管理查看 signal-brief）"
+Write-Host "  - Antigravity : 重启后每天上午 10:00 自动生成，也可随时说「生成今日简报」"
+Write-Host "  - 豆包 / Kimi : 双击本仓库根目录的 run-for-doubao.bat，把生成的 .txt 拖进对话框即可"
