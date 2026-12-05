@@ -6,6 +6,7 @@ import argparse
 import json
 import os
 import sys
+import urllib.error
 import urllib.request
 from datetime import datetime, timezone, timedelta
 
@@ -96,7 +97,7 @@ def _call_gemini(api_key: str, model: str, user_content: str) -> str:
 
 def _call_openai_compat(api_key: str, base_url: str, model: str, user_content: str) -> str:
     url = base_url.rstrip("/") + "/chat/completions"
-    body = {
+    body: dict = {
         "model": model,
         "temperature": 0.3,
         "max_tokens": 8192,
@@ -106,6 +107,12 @@ def _call_openai_compat(api_key: str, base_url: str, model: str, user_content: s
             {"role": "user", "content": user_content},
         ],
     }
+    disable_thinking = (os.environ.get("LLM_DISABLE_THINKING") or "").strip().lower()
+    if disable_thinking in ("1", "true", "yes") or (
+        disable_thinking == "" and "dashscope.aliyuncs.com" in base_url.lower()
+    ):
+        body["enable_thinking"] = False
+
     req = urllib.request.Request(
         url,
         data=json.dumps(body).encode("utf-8"),
@@ -117,29 +124,33 @@ def _call_openai_compat(api_key: str, base_url: str, model: str, user_content: s
         method="POST",
     )
     chunks: list[str] = []
-    with urllib.request.urlopen(req, timeout=120) as resp:
-        ctype = (resp.headers.get("Content-Type") or "").lower()
-        if "text/event-stream" not in ctype:
-            data = json.loads(resp.read().decode("utf-8"))
-            return data["choices"][0]["message"]["content"].strip()
-        for raw_line in resp:
-            line = raw_line.decode("utf-8", "replace").strip()
-            if not line or not line.startswith("data:"):
-                continue
-            payload = line[5:].strip()
-            if payload == "[DONE]":
-                break
-            try:
-                evt = json.loads(payload)
-            except json.JSONDecodeError:
-                continue
-            choices = evt.get("choices") or []
-            if not choices:
-                continue
-            delta = choices[0].get("delta") or {}
-            piece = delta.get("content")
-            if piece:
-                chunks.append(piece)
+    try:
+        with urllib.request.urlopen(req, timeout=180) as resp:
+            ctype = (resp.headers.get("Content-Type") or "").lower()
+            if "text/event-stream" not in ctype:
+                data = json.loads(resp.read().decode("utf-8"))
+                return data["choices"][0]["message"]["content"].strip()
+            for raw_line in resp:
+                line = raw_line.decode("utf-8", "replace").strip()
+                if not line or not line.startswith("data:"):
+                    continue
+                payload = line[5:].strip()
+                if payload == "[DONE]":
+                    break
+                try:
+                    evt = json.loads(payload)
+                except json.JSONDecodeError:
+                    continue
+                choices = evt.get("choices") or []
+                if not choices:
+                    continue
+                delta = choices[0].get("delta") or {}
+                piece = delta.get("content")
+                if piece:
+                    chunks.append(piece)
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", "replace")[:500]
+        raise RuntimeError(f"LLM API HTTP {exc.code}: {detail}") from exc
     result = "".join(chunks).strip()
     if not result:
         raise RuntimeError(f"Empty content returned by model={model}")
