@@ -100,6 +100,7 @@ def _call_openai_compat(api_key: str, base_url: str, model: str, user_content: s
         "model": model,
         "temperature": 0.3,
         "max_tokens": 8192,
+        "stream": True,
         "messages": [
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": user_content},
@@ -111,12 +112,38 @@ def _call_openai_compat(api_key: str, base_url: str, model: str, user_content: s
         headers={
             "Content-Type": "application/json",
             "Authorization": f"Bearer {api_key}",
+            "Accept": "text/event-stream",
         },
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=240) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
-    return data["choices"][0]["message"]["content"].strip()
+    chunks: list[str] = []
+    with urllib.request.urlopen(req, timeout=120) as resp:
+        ctype = (resp.headers.get("Content-Type") or "").lower()
+        if "text/event-stream" not in ctype:
+            data = json.loads(resp.read().decode("utf-8"))
+            return data["choices"][0]["message"]["content"].strip()
+        for raw_line in resp:
+            line = raw_line.decode("utf-8", "replace").strip()
+            if not line or not line.startswith("data:"):
+                continue
+            payload = line[5:].strip()
+            if payload == "[DONE]":
+                break
+            try:
+                evt = json.loads(payload)
+            except json.JSONDecodeError:
+                continue
+            choices = evt.get("choices") or []
+            if not choices:
+                continue
+            delta = choices[0].get("delta") or {}
+            piece = delta.get("content")
+            if piece:
+                chunks.append(piece)
+    result = "".join(chunks).strip()
+    if not result:
+        raise RuntimeError(f"Empty content returned by model={model}")
+    return result
 
 
 def main() -> int:
