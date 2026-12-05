@@ -25,42 +25,51 @@ SYSTEM_PROMPT = """你是 SignalBrief（信标简报）的首席情报编辑。�
 """
 
 
-def _compact_raw_for_prompt(raw: dict) -> str:
-    lines: list[str] = []
-    lines.append(
-        f"采集时间: {raw.get('fetchedAt')} | 窗口: 过去 {raw.get('windowHours')} 小时 | "
-        f"RSS活跃源: {raw.get('rssActiveFeeds')}/{raw.get('rssConfiguredFeeds')} ({raw.get('rssTotalArticles')} 篇)"
-    )
-    if raw.get("rssErrors"):
-        lines.append(f"RSS临时失败源: {[e.get('source') for e in raw['rssErrors']]}")
+def _compact_raw_for_prompt(raw: dict, max_total_chars: int = 85000) -> str:
+    def _render(summary_cap: int) -> str:
+        lines: list[str] = []
+        lines.append(
+            f"采集时间: {raw.get('fetchedAt')} | 窗口: 过去 {raw.get('windowHours')} 小时 | "
+            f"RSS活跃源: {raw.get('rssActiveFeeds')}/{raw.get('rssConfiguredFeeds')} ({raw.get('rssTotalArticles')} 篇)"
+        )
+        if raw.get("rssErrors"):
+            lines.append(f"RSS临时失败源: {[e.get('source') for e in raw['rssErrors']]}")
 
-    convs = raw.get("conversations") or []
-    if convs:
-        lines.append("\n=== 微信活跃会话消息 ===")
-        for c in convs:
-            lines.append(f"## 会话: {c.get('displayName')} ({c.get('count')} 条)")
-            for m in (c.get("messages") or [])[:60]:
-                txt = (m.get("text") or "").strip()
-                if txt:
-                    lines.append(f"- {txt[:400]}")
+        convs = raw.get("conversations") or []
+        if convs:
+            lines.append("\n=== 微信活跃会话消息 ===")
+            for c in convs:
+                lines.append(f"## 会话: {c.get('displayName')} ({c.get('count')} 条)")
+                for m in (c.get("messages") or [])[:60]:
+                    txt = (m.get("text") or "").strip()
+                    if txt:
+                        lines.append(f"- {txt[:400]}")
 
-    linked = raw.get("linkedArticles") or []
-    if linked:
-        lines.append("\n=== 微信转发文章正文摘要 ===")
-        for la in linked:
-            lines.append(
-                f"- [{la.get('fromConversation')}] {la.get('title')} ({la.get('url')})\n  摘要: {la.get('excerpt')}"
-            )
+        linked = raw.get("linkedArticles") or []
+        if linked:
+            lines.append("\n=== 微信转发文章正文摘要 ===")
+            for la in linked:
+                lines.append(
+                    f"- [{la.get('fromConversation')}] {la.get('title')} ({la.get('url')})\n  摘要: {la.get('excerpt')}"
+                )
 
-    lines.append("\n=== 公开深度 RSS 文章 ===")
-    for feed in raw.get("rssFeeds") or []:
-        lines.append(f"\n## {feed.get('name')} [{feed.get('category')}]")
-        for a in feed.get("articles") or []:
-            summary = (a.get("summary") or "").strip()
-            lines.append(
-                f"- 标题: {a.get('title')}\n  链接: {a.get('link')}\n  时间: {a.get('publishedAt')}\n  内容: {summary}"
-            )
-    return "\n".join(lines)
+        lines.append("\n=== 公开深度 RSS 文章 ===")
+        for feed in raw.get("rssFeeds") or []:
+            lines.append(f"\n## {feed.get('name')} [{feed.get('category')}]")
+            for a in feed.get("articles") or []:
+                summary = (a.get("summary") or "").strip()
+                if len(summary) > summary_cap:
+                    summary = summary[:summary_cap].rstrip() + "..."
+                lines.append(
+                    f"- 标题: {a.get('title')}\n  链接: {a.get('link')}\n  时间: {a.get('publishedAt')}\n  内容: {summary}"
+                )
+        return "\n".join(lines)
+
+    for cap in (900, 500, 320, 200):
+        out = _render(cap)
+        if len(out) <= max_total_chars:
+            return out
+    return _render(160)[:max_total_chars]
 
 
 def _call_gemini(api_key: str, model: str, user_content: str) -> str:
@@ -90,6 +99,7 @@ def _call_openai_compat(api_key: str, base_url: str, model: str, user_content: s
     body = {
         "model": model,
         "temperature": 0.3,
+        "max_tokens": 8192,
         "messages": [
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": user_content},
@@ -104,7 +114,7 @@ def _call_openai_compat(api_key: str, base_url: str, model: str, user_content: s
         },
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=180) as resp:
+    with urllib.request.urlopen(req, timeout=240) as resp:
         data = json.loads(resp.read().decode("utf-8"))
     return data["choices"][0]["message"]["content"].strip()
 
