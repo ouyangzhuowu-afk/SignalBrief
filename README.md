@@ -5,6 +5,10 @@
 
 ---
 
+> **懒得自己折腾？** 信得过我的朋友直接把你的邮箱发我，**完全免配置**，每天上午 10:00 把完整版（50 个公开直连源 + 49 个精选微信公众号）同步直推到你邮箱。
+
+---
+
 ## 全平台 / 主流 Agent 一览
 
 无论你平时习惯用哪款 AI，都可以直接拿来就用：
@@ -129,6 +133,16 @@ bash ./install.sh
 1. 将 [`config/rss_sources.local.example.json`](config/rss_sources.local.example.json) 复制为同目录的 `rss_sources.local.json`（已被 `.gitignore` 忽略，绝不会提交到公开仓库）；
 2. `fetch_briefing.py` 每次运行都会**自动发现并合并**同目录的 `rss_sources.local.json`，开启 `"splitByAuthor": true` 后会自动按每个公众号名称拆分归属（支持 `[公众号名] 标题` 前缀与 Atom `<author>`，如 `公众号·Founder Park`、`公众号·数字生命卡兹克`），并在本地引擎未启动时静默降级不阻塞主流程。
 
+#### 精选 49 个纯微信公众号纯名称清单（可复制一键批量导入）
+
+完整纯文本名单见 [`config/wechat_accounts.txt`](config/wechat_accounts.txt)（每行一个，直接复制粘贴即可批量订阅；已由第一层公开源覆盖的 36氪、虎嗅、极客公园、晚点LatePost、第一财经、知识分子、NVIDIA 等不再重复列出）：
+
+- **AI / 科技与硬核博主（19 个）**：机器之心、Founder Park、十字路口Crossing、数字生命卡兹克、赛博禅心、刘小排r、正面AI、葬AI、奇绩创坛、红杉汇、腾讯研究院、Datawhale、半导体行业观察、云头条、硅谷101、逛逛GitHub、缸中之脑cybernetics、电手、程苓峰
+- **财经、商业与创投（11 个）**：财联社、21世纪经济报道、投中网、中国基金报、Z Finance、巫师财经、巨潮WAVE、棱镜、东不压桥研究院、龙头递进、多鲸
+- **时政、深度媒体与思想观察（19 个）**：新华社、求是网、国家安全部、半月谈、政知见、环球时报、观察者网、南风窗、文化纵横、中国日报双语新闻、后沙月光、明叔杂谈、底线思维、情报分析师、KnowYourself、elsewhere别处发生、满分激光枪、潜云思绪、叫小宋 别叫总
+
+> **信得过我的朋友可免配置**：不想自己装公众号引擎的，直接把邮箱发给我，每天上午 10:00 同步直推完整版（50 公开源 + 49 个精选公众号）到你邮箱。
+
 > **如何同步后续新增的优质源？**  
 > 在仓库目录运行 `git pull`，再重新运行一次 `install.ps1` / `install.sh` 即可无痛更新（不会覆盖你的邮箱配置和本地 `rss_sources.local.json`）。
 
@@ -148,7 +162,8 @@ SignalBrief/
 ├── install.ps1 / install.sh         # Windows / macOS / Linux 全生态一键安装器
 ├── config/
 │   ├── rss_sources.json               # 50 个实测直连可靠深度信息源
-│   ├── rss_sources.local.example.json # 本地私有源 / WeWe-RSS 公众号合并模板
+│   ├── rss_sources.local.example.json # 本地私有源 / 微信公众号合并模板
+│   ├── wechat_accounts.txt            # 49 个精选纯微信公众号纯名称清单（可复制批量导入）
 │   ├── qqmail_config.example.json     # QQ 邮箱配置模板
 │   └── sidecar.example.json           # Antigravity 每天 10:00 定时任务模板
 ├── scripts/
