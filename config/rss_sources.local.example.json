@@ -1,0 +1,12 @@
+{
+  "feeds": [
+    {
+      "name": "WeWe-RSS 个人公众号订阅",
+      "category": "wechat_mp",
+      "url": "http://127.0.0.1:4000/feeds/all.atom?limit=120",
+      "maxItems": 120,
+      "splitByAuthor": true,
+      "optional": true
+    }
+  ]
+}

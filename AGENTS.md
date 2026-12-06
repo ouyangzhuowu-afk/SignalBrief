@@ -1,6 +1,6 @@
 # SignalBrief Agent Instructions
 
-This repository contains **SignalBrief（信标简报）**, a zero-dependency daily intelligence briefing system covering 44 curated global tech/AI, macro/finance, startup, and longform RSS sources.
+This repository contains **SignalBrief（信标简报）**, a zero-dependency daily intelligence briefing system covering 50 curated global tech/AI, macro/finance, startup, and longform RSS sources.
 
 ## When the user asks to generate today's briefing
 Follow `skills/signal-brief/SKILL.md` strictly:

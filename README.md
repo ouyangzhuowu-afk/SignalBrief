@@ -1,7 +1,7 @@
 # SignalBrief（信标简报）
 
 > 每天一份高信息密度、跨源交叉印证的深度情报简报——**全主流 AI Agent 通吃，零第三方依赖，开箱即用**。  
-> 内置 **44 个实测直连的全球可靠中英文深度信息源**（AI / 科技、宏观财经、出海创业、深度长文与播客），纯 Python 标准库实现，7 秒抓完，**不含任何个人聊天记录或密钥**。
+> 内置 **50 个实测直连的全球可靠中英文深度信息源**（含 36氪、晚点LatePost、晚点聊、第一财经、华尔街见闻、知识分子等官方源，覆盖 AI / 科技、宏观财经、出海创业、深度长文与播客），支持通过本地私有 `rss_sources.local.json` 自动合并 **WeWe-RSS 微信公众号订阅**，纯 Python 标准库实现，约 9 秒抓完，**不含任何个人聊天记录或密钥**。
 
 ---
 
@@ -15,7 +15,7 @@
 | **OpenAI Codex** | 原生 `.agents/skills/signal-brief` + `AGENTS.md` | 打开即识别，直接说“生成今天的 SignalBrief 简报” |
 | **WorkBuddy（腾讯）** | 原生 `~/.workbuddy/skills/signal-brief` 自包含技能包 | 装完后直接说“生成今天的 SignalBrief 简报”（或在技能管理中导入） |
 | **Antigravity** | 每天 10:00 自动定时 Sidecar + 全局 Skill | 重启后每天上午 **10:00 自动生成并推邮箱**，也可随时手动触发 |
-| **豆包 / Kimi / DeepSeek / ChatGPT** | 一键打包器 `run-for-doubao.bat` / `export_for_chat.py` | **双击打包**（7 秒抓完 44 源生成 `.txt`），直接拖进豆包发送秒出深报 |
+| **豆包 / Kimi / DeepSeek / ChatGPT** | 一键打包器 `run-for-doubao.bat` / `export_for_chat.py` | **双击打包**（9 秒抓完 50 源生成 `.txt`），直接拖进豆包发送秒出深报 |
 | **Cursor / Windsurf / CodeBuddy** | 根目录 `AGENTS.md` + 标准 `SKILL.md` | 克隆后用编辑器打开，直接对话让 AI 生成今日简报 |
 | **GitHub 云端定时（全自动）** | `.github/workflows/daily-briefing.yml` | Fork 后填 API Key，**关机也能每天 10:00 准点收邮件** |
 
@@ -25,6 +25,8 @@
 
 - [2026-12-03 简报样本](outputs/2026-12-03.md)
 - [2026-12-04 简报样本](outputs/2026-12-04.md)
+- [2026-12-05 简报样本](outputs/2026-12-05.md)
+- [2026-12-06 简报样本](outputs/2026-12-06.md)
 
 ---
 
@@ -69,7 +71,7 @@ bash ./install.sh
 - **Windows**：直接双击仓库根目录的 **`run-for-doubao.bat`**
 - **macOS / Linux**：运行 `python3 scripts/export_for_chat.py --copy`
 
-7 秒后会把过去 24 小时 44 个源的干货和专业编辑指令打包进 `outputs/today_for_chat_YYYY-MM-DD.txt` 并自动打开文件夹。  
+9 秒后会把过去 24 小时 50 个源的干货和专业编辑指令打包进 `outputs/today_for_chat_YYYY-MM-DD.txt` 并自动打开文件夹。  
 **打开豆包（或 Kimi / DeepSeek / ChatGPT），直接把这个 `.txt` 文件拖进对话框发出去，30 秒就能得到同款四栏深度简报！**
 
 > 想在豆包里建一个固定的「每日信标简报」智能体？直接复制 [`prompts/doubao_agent_prompt.md`](prompts/doubao_agent_prompt.md) 里的系统提示词即可。
@@ -109,17 +111,26 @@ bash ./install.sh
 
 ---
 
-## 内置 44 个可靠信息源清单
+## 内置 50 个可靠信息源 + 微信公众号两层补齐
+
+### 第一层：内置 50 个免维护公开直连源
 
 全部收录在 [`config/rss_sources.json`](config/rss_sources.json)，每一条均经过直连实测、带超时重试与正文段优先提取（普通源 900 字、长文源 1200 字）：
 
-- **AI / 科技与硬核工程（20 个）**：量子位、虎嗅APP、极客公园、InfoQ中文、少数派、爱范儿、IT之家、Solidot奇客、NVIDIA Blog、OpenAI News、Google AI Blog、Hugging Face Blog、TechCrunch AI、The Verge AI、Wired AI、WSJ Tech、Ben's Bites、Simon Willison、Hacker News 热门、Ars Technica
-- **宏观、政策与全球财经（7 个）**：Bloomberg Markets、WSJ Markets、FT中文网、CNBC Markets、BBC中文、中国新闻网-财经、中国新闻网-时政
+- **AI / 科技与硬核工程（21 个）**：量子位、**36氪**、虎嗅APP、极客公园、InfoQ中文、少数派、爱范儿、IT之家、Solidot奇客、NVIDIA Blog、OpenAI News、Google AI Blog、Hugging Face Blog、TechCrunch AI、The Verge AI、Wired AI、WSJ Tech、Ben's Bites、Simon Willison、Hacker News 热门、Ars Technica
+- **宏观、政策与全球财经（9 个）**：Bloomberg Markets、WSJ Markets、FT中文网、CNBC Markets、BBC中文、**第一财经**、**华尔街见闻**、中国新闻网-财经、中国新闻网-时政
 - **出海创业、SaaS 与全球商业化（10 个）**：白鲸出海、Product Hunt、Stripe Blog、a16z、Lenny's Newsletter、Y Combinator Blog、SaaStr、Rest of World、Tech in Asia、Not Boring
-- **深度长文与精选播客（7 个）**：Stratechery、Import AI、One Useful Thing、MIT Technology Review、The Economist Finance、阮一峰科技周刊、硅谷101
+- **深度长文与精选播客（10 个）**：Stratechery、Import AI、One Useful Thing、MIT Technology Review、The Economist Finance、阮一峰科技周刊、**晚点LatePost**、**晚点聊 LateTalk**、**知识分子**、硅谷101
+
+### 第二层（可选）：私有微信公众号订阅自动合并（WeWe-RSS）
+
+纯微信生态内的精品公众号（无官方公开 RSS，且电脑版微信 4.x 不会把订阅号写入本地数据库）可通过开源项目 [WeWe-RSS](https://github.com/cooderl/wewe-rss) 转成标准全文 Atom 源并自动合并进 SignalBrief：
+
+1. 将 [`config/rss_sources.local.example.json`](config/rss_sources.local.example.json) 复制为同目录的 `rss_sources.local.json`（已被 `.gitignore` 忽略，绝不会提交到公开仓库）；
+2. `fetch_briefing.py` 每次运行都会**自动发现并合并**同目录的 `rss_sources.local.json`，开启 `"splitByAuthor": true` 后会自动按每个公众号名称拆分归属（如 `公众号·Founder Park`、`公众号·数字生命卡兹克`），并在本地 WeWe-RSS 未启动时静默降级不阻塞主流程。
 
 > **如何同步后续新增的优质源？**  
-> 在仓库目录运行 `git pull`，再重新运行一次 `install.ps1` / `install.sh` 即可无痛更新（不会覆盖你的邮箱配置）。
+> 在仓库目录运行 `git pull`，再重新运行一次 `install.ps1` / `install.sh` 即可无痛更新（不会覆盖你的邮箱配置和本地 `rss_sources.local.json`）。
 
 ---
 
@@ -136,11 +147,12 @@ SignalBrief/
 ├── run-for-doubao.bat               # Windows 豆包一键打包双击脚本
 ├── install.ps1 / install.sh         # Windows / macOS / Linux 全生态一键安装器
 ├── config/
-│   ├── rss_sources.json             # 44 个实测直连可靠深度信息源
-│   ├── qqmail_config.example.json   # QQ 邮箱配置模板
-│   └── sidecar.example.json         # Antigravity 每天 10:00 定时任务模板
+│   ├── rss_sources.json               # 50 个实测直连可靠深度信息源
+│   ├── rss_sources.local.example.json # 本地私有源 / WeWe-RSS 公众号合并模板
+│   ├── qqmail_config.example.json     # QQ 邮箱配置模板
+│   └── sidecar.example.json           # Antigravity 每天 10:00 定时任务模板
 ├── scripts/
-│   ├── fetch_briefing.py            # 核心采集器（44 源深度 RSS + 可选本机微信扩展）
+│   ├── fetch_briefing.py              # 核心采集器（50 公开源 + 本地私有公众号 RSS 自动合并）
 │   ├── export_for_chat.py           # 豆包 / Kimi / DeepSeek / ChatGPT 一键打包器
 │   ├── generate_briefing_api.py     # 零依赖 API 简报生成器（Gemini / OpenAI 兼容）
 │   ├── push_email.py                # Markdown → 响应式 HTML 邮件推送

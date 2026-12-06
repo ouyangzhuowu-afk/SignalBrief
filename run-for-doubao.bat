@@ -5,7 +5,7 @@ cd /d "%~dp0"
 echo ============================================================
 echo   SignalBrief 一键打包器（适用于 豆包 / Kimi / DeepSeek / ChatGPT）
 echo ============================================================
-echo 正在采集过去 24 小时 44 个全球可靠深度信息源（约 7-10 秒）...
+echo 正在采集过去 24 小时 50 个全球可靠深度信息源（约 7-10 秒）...
 echo.
 python scripts\export_for_chat.py --hours 24
 if errorlevel 1 (

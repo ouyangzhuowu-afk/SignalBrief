@@ -7,6 +7,7 @@ import os
 import re
 import sys
 import time
+import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone, timedelta
@@ -209,24 +210,314 @@ def _extract_link(el: ET.Element) -> str:
     return ""
 
 
-def _fetch_single_rss(feed_cfg: dict, cutoff_utc: datetime) -> tuple[dict | None, dict | None]:
+def _extract_author(el: ET.Element) -> str:
+    author_el = el.find("{http://www.w3.org/2005/Atom}author")
+    if author_el is not None:
+        name_el = author_el.find("{http://www.w3.org/2005/Atom}name")
+        if name_el is not None and (name_el.text or "").strip():
+            return _strip_html(name_el.text, max_len=60)
+    raw = _first_text(
+        el,
+        [
+            "{http://purl.org/dc/elements/1.1/}creator",
+            "author",
+            "{http://www.w3.org/2005/Atom}author",
+        ],
+    )
+    return _strip_html(raw, max_len=60) if raw else ""
+
+
+def _fetch_api_36kr(feed_cfg: dict, cutoff_utc: datetime) -> tuple[list[dict], dict | None]:
+    name = feed_cfg.get("name", "36氪")
+    cat = feed_cfg.get("category", "ai_tech")
+    url = feed_cfg.get("url", "https://gateway.36kr.com/api/mis/nav/ifm/subNav/flow")
+    max_items = int(feed_cfg.get("maxItems", 12))
+    try:
+        body = json.dumps(
+            {
+                "partner_id": "web",
+                "timestamp": int(time.time() * 1000),
+                "param": {
+                    "subnavType": 1,
+                    "subnavNick": "web_news",
+                    "pageSize": max(max_items + 5, 18),
+                    "pageEvent": 0,
+                    "siteId": 1,
+                    "platformId": 2,
+                },
+            }
+        ).encode("utf-8")
+        req = urllib.request.Request(
+            url,
+            data=body,
+            headers={
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+                "Content-Type": "application/json",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            data = json.loads(resp.read(2_000_000).decode("utf-8", "replace"))
+        items = data.get("data", {}).get("itemList", [])
+        articles = []
+        seen: set[str] = set()
+        for it in items:
+            tm = it.get("templateMaterial") or {}
+            pub_ms = tm.get("publishTime")
+            if not pub_ms:
+                continue
+            dt = datetime.fromtimestamp(int(pub_ms) / 1000.0, tz=timezone.utc)
+            if dt < cutoff_utc:
+                continue
+            title = _strip_html(tm.get("widgetTitle") or "", max_len=180)
+            if not title:
+                continue
+            iid = tm.get("itemId") or it.get("itemId")
+            link = f"https://36kr.com/p/{iid}" if iid else ""
+            dedup = link or title
+            if dedup in seen:
+                continue
+            seen.add(dedup)
+            summary = _strip_html(tm.get("summary") or "", max_len=900)
+            author = _strip_html(tm.get("authorName") or "", max_len=60)
+            art = {
+                "title": title,
+                "link": link,
+                "publishedAt": dt.astimezone(_TZ_CN).isoformat(),
+                "publishedAtUnixMs": int(dt.timestamp() * 1000),
+                "summary": summary,
+            }
+            if author:
+                art["author"] = author
+            articles.append(art)
+        articles.sort(key=lambda x: x["publishedAtUnixMs"], reverse=True)
+        articles = articles[:max_items]
+        if not articles:
+            return [], None
+        return [{"name": name, "category": cat, "url": url, "count": len(articles), "articles": articles}], None
+    except Exception as exc:
+        return [], {"source": f"api:{name}", "url": url, "error": str(exc)}
+
+
+def _fetch_api_yicai(feed_cfg: dict, cutoff_utc: datetime) -> tuple[list[dict], dict | None]:
+    name = feed_cfg.get("name", "第一财经")
+    cat = feed_cfg.get("category", "macro_finance")
+    url = feed_cfg.get("url", "https://www.yicai.com/api/ajax/getlatest?page=1&pagesize=15&type=news")
+    max_items = int(feed_cfg.get("maxItems", 12))
+    try:
+        req = urllib.request.Request(
+            url,
+            headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"},
+        )
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            items = json.loads(resp.read(2_000_000).decode("utf-8", "replace"))
+        if not isinstance(items, list):
+            return [], None
+        articles = []
+        seen: set[str] = set()
+        for it in items:
+            raw_dt = (it.get("CreateDate") or it.get("LastDate") or "").strip()
+            if not raw_dt:
+                continue
+            try:
+                dt_cn = datetime.fromisoformat(raw_dt)
+                if dt_cn.tzinfo is None:
+                    dt_cn = dt_cn.replace(tzinfo=_TZ_CN)
+                dt = dt_cn.astimezone(timezone.utc)
+            except Exception:
+                continue
+            if dt < cutoff_utc:
+                continue
+            title = _strip_html(it.get("NewsTitle") or "", max_len=180)
+            if not title:
+                continue
+            rel = (it.get("url") or "").strip()
+            link = f"https://www.yicai.com{rel}" if rel.startswith("/") else rel
+            dedup = link or title
+            if dedup in seen:
+                continue
+            seen.add(dedup)
+            summary = _strip_html(it.get("NewsNotes") or "", max_len=900)
+            articles.append(
+                {
+                    "title": title,
+                    "link": link,
+                    "publishedAt": dt.astimezone(_TZ_CN).isoformat(),
+                    "publishedAtUnixMs": int(dt.timestamp() * 1000),
+                    "summary": summary,
+                }
+            )
+        articles.sort(key=lambda x: x["publishedAtUnixMs"], reverse=True)
+        articles = articles[:max_items]
+        if not articles:
+            return [], None
+        return [{"name": name, "category": cat, "url": url, "count": len(articles), "articles": articles}], None
+    except Exception as exc:
+        return [], {"source": f"api:{name}", "url": url, "error": str(exc)}
+
+
+def _fetch_api_wscn(feed_cfg: dict, cutoff_utc: datetime) -> tuple[list[dict], dict | None]:
+    name = feed_cfg.get("name", "华尔街见闻")
+    cat = feed_cfg.get("category", "macro_finance")
+    url = feed_cfg.get(
+        "url",
+        "https://api-one-wscn.awtmt.com/apiv1/content/information-flow?channel=global&accept=article&limit=15",
+    )
+    max_items = int(feed_cfg.get("maxItems", 12))
+    try:
+        req = urllib.request.Request(
+            url,
+            headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"},
+        )
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            data = json.loads(resp.read(2_000_000).decode("utf-8", "replace"))
+        items = data.get("data", {}).get("items", [])
+        articles = []
+        seen: set[str] = set()
+        for row in items:
+            res = row.get("resource") if isinstance(row, dict) else None
+            if not isinstance(res, dict):
+                continue
+            ts = res.get("display_time")
+            if not ts:
+                continue
+            dt = datetime.fromtimestamp(int(ts), tz=timezone.utc)
+            if dt < cutoff_utc:
+                continue
+            title = _strip_html(res.get("title") or "", max_len=180)
+            if not title:
+                continue
+            link = (res.get("uri") or "").strip()
+            dedup = link or title
+            if dedup in seen:
+                continue
+            seen.add(dedup)
+            summary = _strip_html(res.get("content_short") or "", max_len=900)
+            articles.append(
+                {
+                    "title": title,
+                    "link": link,
+                    "publishedAt": dt.astimezone(_TZ_CN).isoformat(),
+                    "publishedAtUnixMs": int(dt.timestamp() * 1000),
+                    "summary": summary,
+                }
+            )
+        articles.sort(key=lambda x: x["publishedAtUnixMs"], reverse=True)
+        articles = articles[:max_items]
+        if not articles:
+            return [], None
+        return [{"name": name, "category": cat, "url": url, "count": len(articles), "articles": articles}], None
+    except Exception as exc:
+        return [], {"source": f"api:{name}", "url": url, "error": str(exc)}
+
+
+def _fetch_api_latepost(feed_cfg: dict, cutoff_utc: datetime) -> tuple[list[dict], dict | None]:
+    name = feed_cfg.get("name", "晚点LatePost")
+    cat = feed_cfg.get("category", "longform")
+    url = feed_cfg.get("url", "https://www.latepost.com/site/index")
+    max_items = int(feed_cfg.get("maxItems", 8))
+    try:
+        form = urllib.parse.urlencode({"page": 1, "limit": max(max_items, 8)}).encode("utf-8")
+        req = urllib.request.Request(
+            url,
+            data=form,
+            headers={
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+                "X-Requested-With": "XMLHttpRequest",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            data = json.loads(resp.read(2_000_000).decode("utf-8", "replace"))
+        rows = data.get("data", [])[:8]
+        articles = []
+        cutoff_date_cn = cutoff_utc.astimezone(_TZ_CN).date()
+        for row in rows:
+            title = _strip_html(row.get("title") or "", max_len=180)
+            rel = (row.get("detail_url") or "").strip()
+            if not title or not rel:
+                continue
+            link = f"https://www.latepost.com{rel}" if rel.startswith("/") else rel
+            # LatePost list API returns a stale display string in release_time; verify exact date & excerpt from detail page.
+            dt_utc: datetime | None = None
+            excerpt = _strip_html(row.get("abstract") or row.get("intro") or "", max_len=1200)
+            try:
+                dreq = urllib.request.Request(
+                    link,
+                    headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"},
+                )
+                with urllib.request.urlopen(dreq, timeout=10) as dresp:
+                    page = dresp.read(1_000_000).decode("utf-8", "replace")
+                dm = re.search(r"(202\d)[/-](\d{1,2})[/-](\d{1,2})(?:\s+(\d{1,2}):(\d{2}))?", page)
+                if dm:
+                    y, mo, da = int(dm.group(1)), int(dm.group(2)), int(dm.group(3))
+                    hh = int(dm.group(4)) if dm.group(4) else 12
+                    mm = int(dm.group(5)) if dm.group(5) else 0
+                    dt_cn = datetime(y, mo, da, hh, mm, tzinfo=_TZ_CN)
+                    if dt_cn.date() < cutoff_date_cn:
+                        continue
+                    dt_utc = dt_cn.astimezone(timezone.utc)
+                    if dt_utc < cutoff_utc and dt_cn.date() == cutoff_date_cn and not dm.group(4):
+                        # Date-only stamp matching cutoff date: treat as within lookback window
+                        dt_utc = cutoff_utc
+                paras = re.findall(r"<p[^>]*>([\s\S]*?)</p>", page, flags=re.IGNORECASE)
+                body = _strip_html(" ".join(paras[:15]), max_len=1200)
+                if len(body) > len(excerpt):
+                    excerpt = body
+            except Exception:
+                continue
+            if dt_utc is None or dt_utc < cutoff_utc:
+                continue
+            articles.append(
+                {
+                    "title": title,
+                    "link": link,
+                    "publishedAt": dt_utc.astimezone(_TZ_CN).isoformat(),
+                    "publishedAtUnixMs": int(dt_utc.timestamp() * 1000),
+                    "summary": excerpt,
+                }
+            )
+        articles.sort(key=lambda x: x["publishedAtUnixMs"], reverse=True)
+        articles = articles[:max_items]
+        if not articles:
+            return [], None
+        return [{"name": name, "category": cat, "url": url, "count": len(articles), "articles": articles}], None
+    except Exception as exc:
+        return [], {"source": f"api:{name}", "url": url, "error": str(exc)}
+
+
+def _fetch_single_source(feed_cfg: dict, cutoff_utc: datetime) -> tuple[list[dict], dict | None]:
+    ftype = (feed_cfg.get("type") or "rss").lower()
+    if ftype == "api_36kr":
+        return _fetch_api_36kr(feed_cfg, cutoff_utc)
+    if ftype == "api_yicai":
+        return _fetch_api_yicai(feed_cfg, cutoff_utc)
+    if ftype == "api_wscn":
+        return _fetch_api_wscn(feed_cfg, cutoff_utc)
+    if ftype == "api_latepost":
+        return _fetch_api_latepost(feed_cfg, cutoff_utc)
+
     name = feed_cfg.get("name", "unknown")
     cat = feed_cfg.get("category", "general")
     url = feed_cfg.get("url", "")
     max_items = int(feed_cfg.get("maxItems", 10))
-    summary_limit = 1200 if cat == "longform" else 900
+    split_by_author = bool(feed_cfg.get("splitByAuthor", False))
+    optional = bool(feed_cfg.get("optional", False))
+    extra_headers = feed_cfg.get("headers") if isinstance(feed_cfg.get("headers"), dict) else {}
+    summary_limit = 1200 if cat in ("longform", "wechat_mp") else 900
+    is_local = "127.0.0.1" in url or "localhost" in url
+    opener = _DIRECT_OPENER if is_local else urllib.request.build_opener()
     last_exc: Exception | None = None
     for attempt in range(2):
         try:
-            req = urllib.request.Request(
-                url,
-                headers={
-                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 DailyBriefing/1.1",
-                    "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.8",
-                },
-            )
-            with urllib.request.urlopen(req, timeout=18) as resp:
-                raw = resp.read(8_000_000)
+            headers = {
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 DailyBriefing/1.2",
+                "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.8",
+            }
+            headers.update({str(k): str(v) for k, v in extra_headers.items()})
+            req = urllib.request.Request(url, headers=headers)
+            with opener.open(req, timeout=18) as resp:
+                raw = resp.read(12_000_000)
             txt = raw.decode("utf-8", "replace")
             txt = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", txt)
             try:
@@ -259,38 +550,63 @@ def _fetch_single_rss(feed_cfg: dict, cutoff_utc: datetime) -> tuple[dict | None
                 )
                 link = _extract_link(entry)
                 summary = _best_summary(entry, max_len=summary_limit)
+                author = _extract_author(entry)
                 if not title:
                     continue
                 dedup_key = link or title
                 if dedup_key in seen_keys:
                     continue
                 seen_keys.add(dedup_key)
-                articles.append(
-                    {
-                        "title": title,
-                        "link": link,
-                        "publishedAt": dt.astimezone(_TZ_CN).isoformat(),
-                        "publishedAtUnixMs": int(dt.timestamp() * 1000),
-                        "summary": summary,
-                    }
-                )
+                art = {
+                    "title": title,
+                    "link": link,
+                    "publishedAt": dt.astimezone(_TZ_CN).isoformat(),
+                    "publishedAtUnixMs": int(dt.timestamp() * 1000),
+                    "summary": summary,
+                }
+                if author:
+                    art["author"] = author
+                articles.append(art)
             articles.sort(key=lambda x: x["publishedAtUnixMs"], reverse=True)
             articles = articles[:max_items]
             if not articles:
-                return None, None
-            return {
-                "name": name,
-                "category": cat,
-                "url": url,
-                "count": len(articles),
-                "articles": articles,
-            }, None
+                return [], None
+            if split_by_author:
+                grouped: dict[str, list[dict]] = {}
+                for art in articles:
+                    a_name = art.get("author") or name
+                    bucket = f"公众号·{a_name}" if not a_name.startswith("公众号·") else a_name
+                    grouped.setdefault(bucket, []).append(art)
+                out = [
+                    {
+                        "name": bname,
+                        "category": cat,
+                        "url": url,
+                        "count": len(arts),
+                        "articles": arts,
+                    }
+                    for bname, arts in grouped.items()
+                ]
+                return out, None
+            return [
+                {
+                    "name": name,
+                    "category": cat,
+                    "url": url,
+                    "count": len(articles),
+                    "articles": articles,
+                }
+            ], None
         except Exception as exc:
             last_exc = exc
+            if is_local and optional:
+                break
             if attempt == 0:
                 time.sleep(1.5)
                 continue
-    return None, {"source": f"rss:{name}", "url": url, "error": str(last_exc)}
+    if optional:
+        return [], None
+    return [], {"source": f"rss:{name}", "url": url, "error": str(last_exc)}
 
 
 def _fetch_article_excerpt(url: str, max_len: int = 900) -> dict | None:
@@ -371,29 +687,58 @@ def enrich_wechat_links(conversations: list[dict], max_links: int = 8) -> list[d
     return enriched
 
 
-def fetch_rss_feeds(hours: float, config_path: str | None = None) -> tuple[list[dict], list[dict], int]:
+def _load_feed_configs(path: str, local_path: str | None = None) -> list[dict]:
+    feeds: list[dict] = []
+    seen_urls: set[str] = set()
+    candidates = [path]
+    if local_path:
+        candidates.append(local_path)
+    else:
+        env_local = os.environ.get("SIGNALBRIEF_LOCAL_RSS_CONFIG", "").strip()
+        if env_local:
+            candidates.append(env_local)
+        else:
+            sibling = os.path.join(os.path.dirname(os.path.abspath(path)), "rss_sources.local.json")
+            candidates.append(sibling)
+    for cfg_path in candidates:
+        if not cfg_path or not os.path.exists(cfg_path):
+            continue
+        with open(cfg_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        for item in data.get("feeds", []):
+            if item.get("enabled", True) is False:
+                continue
+            u = (item.get("url") or "").strip()
+            if u and u in seen_urls:
+                continue
+            if u:
+                seen_urls.add(u)
+            feeds.append(item)
+    return feeds
+
+
+def fetch_rss_feeds(
+    hours: float, config_path: str | None = None, local_config_path: str | None = None
+) -> tuple[list[dict], list[dict], int]:
     path = config_path or RSS_CONFIG_PATH
-    if not os.path.exists(path):
-        return [], [], 0
-    with open(path, "r", encoding="utf-8") as f:
-        feeds = json.load(f).get("feeds", [])
+    feeds = _load_feed_configs(path, local_path=local_config_path)
     if not feeds:
         return [], [], 0
 
     cutoff_utc = datetime.now(timezone.utc) - timedelta(hours=hours)
     results = []
     rss_errors = []
-    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
-        futs = [pool.submit(_fetch_single_rss, cfg, cutoff_utc) for cfg in feeds]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=10) as pool:
+        futs = [pool.submit(_fetch_single_source, cfg, cutoff_utc) for cfg in feeds]
         for fut in concurrent.futures.as_completed(futs):
-            res, err = fut.result()
-            if res is not None:
-                results.append(res)
+            res_list, err = fut.result()
+            if res_list:
+                results.extend(res_list)
             if err is not None:
                 rss_errors.append(err)
-    # Preserve config order
+    # Preserve config order (grouped local WeChat feeds keep alphabetical order after public feeds)
     order = {cfg.get("name"): i for i, cfg in enumerate(feeds)}
-    results.sort(key=lambda x: order.get(x["name"], 999))
+    results.sort(key=lambda x: (order.get(x["name"], 999), x["name"]))
     return results, rss_errors, len(feeds)
 
 
@@ -413,6 +758,11 @@ def main() -> int:
         "--rss-config",
         default=RSS_CONFIG_PATH,
         help="Path to rss_sources.json",
+    )
+    parser.add_argument(
+        "--local-rss-config",
+        default=None,
+        help="Optional private rss_sources.local.json (e.g. WeWe-RSS feeds) merged automatically",
     )
     parser.add_argument(
         "--keep-weflow",
@@ -548,7 +898,9 @@ def main() -> int:
     rss_errors: list[dict] = []
     rss_configured = 0
     if not args.no_rss:
-        rss_results, rss_errors, rss_configured = fetch_rss_feeds(args.hours, config_path=args.rss_config)
+        rss_results, rss_errors, rss_configured = fetch_rss_feeds(
+            args.hours, config_path=args.rss_config, local_config_path=args.local_rss_config
+        )
     rss_total_articles = sum(f["count"] for f in rss_results)
 
     payload = {

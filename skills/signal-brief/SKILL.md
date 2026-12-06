@@ -1,6 +1,6 @@
 ---
 name: signal-brief
-description: 生成《SignalBrief 每日信号简报》。当用户要求生成今天的每日简报、科技/AI/财经/出海情报汇总、运行 SignalBrief、或采集 44 个全球可靠深度信息源并输出中文四栏深度简报时触发本技能。
+description: 生成《SignalBrief 每日信号简报》。当用户要求生成今天的每日简报、科技/AI/财经/出海情报汇总、运行 SignalBrief、或采集 50 个全球可靠深度信息源并输出中文四栏深度简报时触发本技能。
 ---
 
 # SignalBrief（信标简报）技能指南
@@ -15,7 +15,7 @@ description: 生成《SignalBrief 每日信号简报》。当用户要求生成�
 
 ## 严格执行步骤
 
-### 1. 采集过去 24 小时全球 44 个可靠信息源
+### 1. 采集过去 24 小时全球 50 个可靠信息源
 在终端执行纯 Python 标准库脚本（无需 `pip install` 任何依赖，默认纯公开可靠信息源模式，约 7 秒完成）：
 
 ```bash
@@ -27,7 +27,7 @@ python <SKILL_OR_REPO_DIR>/scripts/fetch_briefing.py --hours 24 --rss-only --rss
 > - 仅当用户明确要求“同时读取我自己的本机微信”且本机已配置 WeFlow 时，才去掉 `--rss-only`。
 
 ### 2. 读取原始聚合数据
-读取刚生成的 `.latest_raw.json`（包含 `rssFeeds` 44 源长摘要、活跃源数、文章数与临时错误列表）。
+读取刚生成的 `.latest_raw.json`（包含 `rssFeeds` 50 源长摘要、活跃源数、文章数与临时错误列表）。
 
 ### 3. 去重、聚类与交叉印证
 - 对全部文章按事件/主题做去重与合并；
@@ -41,7 +41,7 @@ python <SKILL_OR_REPO_DIR>/scripts/fetch_briefing.py --hours 24 --rss-only --rss
 # SignalBrief 每日信号简报 · YYYY-MM-DD
 
 > **采集窗口**：北京时间过去 24 小时  
-> **来源覆盖**：XX / 44 个活跃公开深度信息源（共 XXX 篇原始资讯，去重聚类精编）
+> **来源覆盖**：XX / 50 个活跃公开深度信息源（共 XXX 篇原始资讯，去重聚类精编）
 
 ## 一、今日必看（Top 3–5 关键信号）
 （跨源交叉印证的重大事件，每条 2–4 句话写透 + 印证来源）

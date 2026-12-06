@@ -36,7 +36,7 @@ if [[ "$TARGET" == "all" || "$TARGET" == "claude" ]]; then
   mkdir -p "$CLAUDE_CMD_DIR"
   cat > "$CLAUDE_CMD_DIR/signal-brief.md" <<EOF
 ---
-description: 生成今天的《SignalBrief 每日信号简报》（44 个全球可靠深度信息源）
+description: 生成今天的《SignalBrief 每日信号简报》（50 个全球可靠深度信息源）
 ---
 
 请严格按照 \`~/.claude/skills/signal-brief/SKILL.md\` 执行：

@@ -1,4 +1,4 @@
-"""将过去 24 小时 44 个可靠信息源打包成单文件，供豆包 / Kimi / DeepSeek / ChatGPT 直接上传生成简报。"""
+"""将过去 24 小时 50 个可靠信息源打包成单文件，供豆包 / Kimi / DeepSeek / ChatGPT 直接上传生成简报。"""
 
 from __future__ import annotations
 
@@ -75,7 +75,7 @@ def main() -> int:
     default_out = os.path.join(repo_root, "outputs", f"today_for_chat_{today}.txt")
 
     parser = argparse.ArgumentParser(
-        description="Fetch 44 RSS sources and export a single ready-to-upload prompt packet for Doubao / Kimi / ChatGPT / DeepSeek."
+        description="Fetch 50 RSS sources and export a single ready-to-upload prompt packet for Doubao / Kimi / ChatGPT / DeepSeek."
     )
     parser.add_argument("--hours", type=float, default=24.0, help="Lookback window in hours (default: 24)")
     parser.add_argument("--rss-config", default=fb.RSS_CONFIG_PATH, help="Path to rss_sources.json")

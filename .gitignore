@@ -1,6 +1,8 @@
 # Secrets & personal credentials (NEVER commit)
 qqmail_config.json
 config/qqmail_config.json
+rss_sources.local.json
+config/rss_sources.local.json
 mcp_config.json
 .env
 .env.*

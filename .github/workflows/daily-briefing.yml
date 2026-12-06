@@ -31,7 +31,7 @@ jobs:
         run: |
           echo "today=$(TZ='Asia/Shanghai' date +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
 
-      - name: Fetch 44 deep RSS sources
+      - name: Fetch 50 deep RSS sources
         run: |
           HOURS="${{ github.event.inputs.hours || '24' }}"
           python scripts/fetch_briefing.py --hours "$HOURS" --rss-only --rss-config config/rss_sources.json --out .latest_raw.json

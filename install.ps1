@@ -2,13 +2,13 @@
 .SYNOPSIS
   SignalBrief Windows 全生态一键安装脚本
 .DESCRIPTION
-  一键将 SignalBrief（44 个精选全球可靠深度信息源）安装到主流 AI Agent：
+  一键将 SignalBrief（50 个精选全球可靠深度信息源）安装到主流 AI Agent：
   - Claude Code (~/.claude/skills/signal-brief + /signal-brief 命令)
   - OpenAI Codex / 通用 Agent Skills (~/.agents/skills/signal-brief)
   - 腾讯 WorkBuddy (~/.workbuddy/skills/signal-brief)
   - Antigravity (~/.gemini/config/sidecars/signal-brief 每天 10:00 自动定时，检测到已安装时自动部署)
 
-  默认采用纯 44 个可靠信息源模式（零微信/WeFlow 依赖）。
+  默认采用纯 50 个可靠信息源模式（零微信/WeFlow 依赖）。
   示例：
     .\install.ps1                       # 默认安装全部 Agent 技能 + 自动检测 Antigravity 定时
     .\install.ps1 -Target claude        # 仅安装到 Claude Code
@@ -61,7 +61,7 @@ if ($Target -in @("all", "claude")) {
     New-Item -ItemType Directory -Force -Path $ClaudeCmdDir | Out-Null
     $CmdContent = @"
 ---
-description: 生成今天的《SignalBrief 每日信号简报》（44 个全球可靠深度信息源）
+description: 生成今天的《SignalBrief 每日信号简报》（50 个全球可靠深度信息源）
 ---
 
 请严格按照 `~/.claude/skills/signal-brief/SKILL.md` 执行：
