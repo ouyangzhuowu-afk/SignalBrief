@@ -122,12 +122,12 @@ bash ./install.sh
 - **出海创业、SaaS 与全球商业化（10 个）**：白鲸出海、Product Hunt、Stripe Blog、a16z、Lenny's Newsletter、Y Combinator Blog、SaaStr、Rest of World、Tech in Asia、Not Boring
 - **深度长文与精选播客（10 个）**：Stratechery、Import AI、One Useful Thing、MIT Technology Review、The Economist Finance、阮一峰科技周刊、**晚点LatePost**、**晚点聊 LateTalk**、**知识分子**、硅谷101
 
-### 第二层（可选）：私有微信公众号订阅自动合并（WeWe-RSS）
+### 第二层（可选）：私有微信公众号订阅自动合并（wechat-download-api / 任意本地 RSS 引擎）
 
-纯微信生态内的精品公众号（无官方公开 RSS，且电脑版微信 4.x 不会把订阅号写入本地数据库）可通过开源项目 [WeWe-RSS](https://github.com/cooderl/wewe-rss) 转成标准全文 Atom 源并自动合并进 SignalBrief：
+纯微信生态内的精品公众号（无官方公开 RSS，且电脑版微信 4.x 不会把订阅号写入本地数据库）可通过零第三方中转的开源项目 [wechat-download-api](https://github.com/tmwgsicp/wechat-download-api)（直连微信公众平台）或任意本地 RSS 聚合服务转成标准全文 RSS 2.0 源并自动合并进 SignalBrief：
 
 1. 将 [`config/rss_sources.local.example.json`](config/rss_sources.local.example.json) 复制为同目录的 `rss_sources.local.json`（已被 `.gitignore` 忽略，绝不会提交到公开仓库）；
-2. `fetch_briefing.py` 每次运行都会**自动发现并合并**同目录的 `rss_sources.local.json`，开启 `"splitByAuthor": true` 后会自动按每个公众号名称拆分归属（如 `公众号·Founder Park`、`公众号·数字生命卡兹克`），并在本地 WeWe-RSS 未启动时静默降级不阻塞主流程。
+2. `fetch_briefing.py` 每次运行都会**自动发现并合并**同目录的 `rss_sources.local.json`，开启 `"splitByAuthor": true` 后会自动按每个公众号名称拆分归属（支持 `[公众号名] 标题` 前缀与 Atom `<author>`，如 `公众号·Founder Park`、`公众号·数字生命卡兹克`），并在本地引擎未启动时静默降级不阻塞主流程。
 
 > **如何同步后续新增的优质源？**  
 > 在仓库目录运行 `git pull`，再重新运行一次 `install.ps1` / `install.sh` 即可无痛更新（不会覆盖你的邮箱配置和本地 `rss_sources.local.json`）。

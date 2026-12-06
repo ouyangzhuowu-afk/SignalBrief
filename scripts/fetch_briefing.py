@@ -574,7 +574,13 @@ def _fetch_single_source(feed_cfg: dict, cutoff_utc: datetime) -> tuple[list[dic
             if split_by_author:
                 grouped: dict[str, list[dict]] = {}
                 for art in articles:
-                    a_name = art.get("author") or name
+                    a_name = ""
+                    tm = re.match(r"^\[([^\]]{1,40})\]\s+(.+)$", art.get("title") or "")
+                    if tm:
+                        a_name = tm.group(1).strip()
+                        art["title"] = tm.group(2).strip()
+                    if not a_name:
+                        a_name = art.get("author") or name
                     bucket = f"公众号·{a_name}" if not a_name.startswith("公众号·") else a_name
                     grouped.setdefault(bucket, []).append(art)
                 out = [
