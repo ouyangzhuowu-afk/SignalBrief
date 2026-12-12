@@ -63,8 +63,14 @@ def collect(source, cutoff):
         locale = "hl=zh-CN&gl=CN&ceid=CN:zh-Hans" if site.endswith((".cn", "zhishifenzi.com")) else "hl=en-US&gl=US&ceid=US:en"
         query = urlencode({"q": "site:" + site})
         cfg["url"] = f"https://news.google.com/rss/search?{query}&{locale}"
-        feeds, error = fb._fetch_single_source(cfg, cutoff)
+        # A dated older item verifies the index even on quiet days.
+        feeds, error = fb._fetch_single_source(cfg, cutoff - timedelta(days=90))
         if feeds:
+            articles = [a for a in feeds[0]["articles"] if a["publishedAtUnixMs"] >= cutoff.timestamp() * 1000]
+            if not articles:
+                return [], "索引窗口内无条目", None
+            feeds[0]["articles"] = articles
+            feeds[0]["count"] = len(articles)
             for feed in feeds:
                 feed["name"] += "（Google News 索引）"
                 for article in feed["articles"]:
@@ -92,7 +98,10 @@ def run(edition, sources, hours, date, output):
     (output / f"{edition}.json").write_text(json.dumps(raw, ensure_ascii=False))
     title = "全球智库观察" if edition == "think" else "每日信号简报"
     stats = f"过去 {hours:g} 小时，{len(sources)} 个来源，{len(feeds)} 个有更新，{total} 篇，{len(errors)} 个未核实"
-    print(title, stats)
+    missing = "、".join(error["source"] for error in errors)
+    fallback = "、".join(feed["name"] for feed in feeds if "Google News" in feed["name"])
+    level = "warning" if errors or not total else "notice"
+    print(f"::{level}::{title} {stats}。未核实：{missing or '无'}。索引补充：{fallback or '无'}")
     if os.getenv("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as report:
             print(f"## {title}\n\n{stats}\n", *coverage, sep="\n", file=report)
