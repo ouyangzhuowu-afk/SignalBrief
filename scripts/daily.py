@@ -1,0 +1,134 @@
+"""Collect both editions, report source coverage and write link digests."""
+import argparse
+import json
+import os
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import urlencode, urljoin, urlsplit
+from urllib.request import urlopen
+
+import fetch_briefing as fb
+
+
+class FeedLinks(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.urls = []
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "link" and attrs.get("type") in ("application/rss+xml", "application/atom+xml"):
+            if attrs.get("href"):
+                self.urls.append(attrs["href"])
+
+
+def official_feed(domain):
+    with urlopen(f"https://{domain}/", timeout=12) as response:
+        parser = FeedLinks()
+        parser.feed(response.read(500_000).decode("utf-8", "replace"))
+        for href in parser.urls:
+            url = urljoin(response.url, href)
+            host = urlsplit(url).hostname or ""
+            if url.startswith("https://") and (host == domain or host.endswith("." + domain)):
+                return url
+    raise ValueError("未发现官网 RSS")
+
+
+def collect(source, cutoff):
+    cfg = source.copy()
+    domain = cfg.get("domain")
+    try:
+        if domain:
+            cfg["url"] = official_feed(domain)
+        feeds, error = fb._fetch_single_source(cfg, cutoff)
+        if not error:
+            return feeds, "直连" if feeds else "窗口内无条目", None
+        reason = error["error"]
+    except Exception as exc:
+        reason = str(exc)
+
+    # Only use an index for known publisher domains, never a shared feed host.
+    fallback = {
+        "Bloomberg Markets": "bloomberg.com/markets",
+        "CNBC Markets": "cnbc.com/markets",
+        "The Economist Finance": "economist.com/finance-and-economics",
+        "知识分子": "zhishifenzi.com",
+        "a16z": "a16z.com",
+        "Import AI": "importai.substack.com",
+    }
+    site = domain or fallback.get(cfg["name"])
+    if site:
+        locale = "hl=zh-CN&gl=CN&ceid=CN:zh-Hans" if site.endswith((".cn", "zhishifenzi.com")) else "hl=en-US&gl=US&ceid=US:en"
+        query = urlencode({"q": "site:" + site})
+        cfg["url"] = f"https://news.google.com/rss/search?{query}&{locale}"
+        feeds, error = fb._fetch_single_source(cfg, cutoff)
+        if feeds:
+            for feed in feeds:
+                feed["name"] += "（Google News 索引）"
+                for article in feed["articles"]:
+                    article["summary"] = ""
+            return feeds, "索引补充", None
+        reason += " / " + (error["error"] if error else "索引无近期结果")
+    return [], "未核实", {"source": cfg["name"], "error": reason}
+
+
+def run(edition, sources, hours, date, output):
+    now = datetime.now(timezone(timedelta(hours=8)))
+    cutoff = now - timedelta(hours=hours)
+    feeds, errors, coverage = [], [], []
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = pool.map(lambda cfg: collect(cfg, cutoff), sources)
+        for cfg, (items, status, error) in zip(sources, results):
+            feeds.extend(items)
+            if error:
+                errors.append(error)
+                print(cfg["name"], error["error"])
+            coverage.append(f'- {cfg["name"]} · {status} · {sum(f["count"] for f in items)} 篇')
+    total = sum(f["count"] for f in feeds)
+    raw = dict(fetchedAt=now.isoformat(), windowHours=hours, rssConfiguredFeeds=len(sources),
+               rssActiveFeeds=len(feeds), rssTotalArticles=total, rssFeeds=feeds, rssErrors=errors)
+    (output / f"{edition}.json").write_text(json.dumps(raw, ensure_ascii=False))
+    title = "全球智库观察" if edition == "think" else "每日信号简报"
+    stats = f"过去 {hours:g} 小时，{len(sources)} 个来源，{len(feeds)} 个有更新，{total} 篇，{len(errors)} 个未核实"
+    print(title, stats)
+    if os.getenv("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as report:
+            print(f"## {title}\n\n{stats}\n", *coverage, sep="\n", file=report)
+    if total:
+        lines = [f"# SignalBrief {title} · {date}", "", "> " + stats, ""]
+        for feed in feeds:
+            lines.append(f'## {feed["category"]} · {feed["name"]}')
+            for article in feed["articles"][:3]:
+                link = article["link"]
+                if link.startswith(("https://", "http://")):
+                    lines.append(f'- [{article["title"]}]({link})')
+                else:
+                    lines.append("- " + article["title"])
+            lines.append("")
+        lines.extend(["## 信源覆盖", "", *coverage])
+        (output / f"{edition}.md").write_text("\n".join(lines) + "\n")
+    return bool(total) and not errors
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--hours", type=float, default=24)
+    parser.add_argument("--date", required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    if not 0 < args.hours <= 8760:
+        parser.error("hours must be in (0, 8760]")
+    args.output.mkdir(parents=True, exist_ok=False)
+    daily = json.loads(Path("config/rss_sources.json").read_text())["feeds"]
+    think = json.loads(Path("config/think_tanks.json").read_text())
+    healthy = True
+    for edition, sources, minimum in (("daily", daily, 50), ("think", think, 27)):
+        if len({s.get("domain") or s.get("url") for s in sources}) < minimum:
+            raise ValueError(f"{edition}: fewer than {minimum} unique sources")
+        if not run(edition, sources, args.hours, args.date, args.output):
+            healthy = False
+    if not healthy:
+        (args.output / "incomplete").touch()
+        print("::warning::Source coverage incomplete. See job summary.")

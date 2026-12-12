@@ -21,7 +21,7 @@
 | **Antigravity** | 每天 10:00 自动定时 Sidecar + 全局 Skill | 重启后每天上午 **10:00 自动生成并推邮箱**，也可随时手动触发 |
 | **豆包 / Kimi / DeepSeek / ChatGPT** | 一键打包器 `run-for-doubao.bat` / `export_for_chat.py` | **双击打包**（9 秒抓完 50 源生成 `.txt`），直接拖进豆包发送秒出深报 |
 | **Cursor / Windsurf / CodeBuddy** | 根目录 `AGENTS.md` + 标准 `SKILL.md` | 克隆后用编辑器打开，直接对话让 AI 生成今日简报 |
-| **GitHub 云端定时（全自动）** | `.github/workflows/daily-briefing.yml` | Fork 后填 API Key，**关机也能每天 10:00 准点收邮件** |
+| **GitHub 云端定时（全自动）** | `.github/workflows/daily-briefing.yml` | Fork 后填 API Key，**北京时间每天 09:00 计划启动** |
 
 ---
 
@@ -82,14 +82,14 @@ bash ./install.sh
 
 ---
 
-#### 3. GitHub Actions 云端 100% 准点版（关机也每天 10:00 发邮件）
+#### 3. GitHub Actions 云端双刊（北京时间 09:00）
 
 1. 点击本仓库右上角 **Fork** 到你的 GitHub 账号下。
 2. 进入你仓库的 `Settings -> Secrets and variables -> Actions -> New repository secret`，添加：
 
 | Secret 名称 | 必填 | 说明 |
 | --- | --- | --- |
-| `LLM_API_KEY` | 是 | Gemini API Key 或任意 OpenAI 兼容接口（DeepSeek / OpenRouter / OpenAI 等）的 Key |
+| `LLM_API_KEY` | 深度生成时需要 | Gemini API Key 或任意 OpenAI 兼容接口（DeepSeek / OpenRouter / OpenAI 等）的 Key |
 | `LLM_PROVIDER` | 否 | `gemini`（默认）或 `openai` |
 | `LLM_MODEL` | 否 | 默认 `gemini-2.5-pro`（OpenAI 模式可填 `gpt-4o` / `deepseek-chat` 等） |
 | `LLM_BASE_URL` | 否 | 仅 OpenAI 兼容中转站需填写（默认 `https://api.openai.com/v1`） |
@@ -97,7 +97,9 @@ bash ./install.sh
 | `QQMAIL_AUTH_CODE` | 否 | QQ 邮箱 16 位 SMTP 授权码 |
 | `QQMAIL_TO` | 否 | 收件邮箱（默认同 `QQMAIL_EMAIL`） |
 
-3. 进入 **Actions → SignalBrief Daily Cloud Briefing → Run workflow** 即可立即试跑；之后每天北京时间 **10:00** 云端自动跑完并推送邮箱。
+3. 进入 **Actions → SignalBrief Daily Cloud Briefing → Run workflow** 即可立即试跑；之后每天北京时间 **09:00** 计划启动，GitHub 排队和采集处理可能造成延迟。
+
+主刊采集 50 个公开源。独立的《全球智库观察》按 config/think_tanks.json 检查 27 家机构，优先使用官网 RSS，部分来源使用标注的 Google News 域名索引补充。无模型密钥时归档链接摘录。有邮件配置时分两封发送。手动运行勾选 check_only 仅检查采集。Actions 摘要逐源列出更新、无条目和未核实状态。未核实或整版无稿会在处理可用内容后标记失败。
 
 ---
 
@@ -174,6 +176,6 @@ SignalBrief/
 │   ├── weflow_ensure.py             # 可选 Windows 本机微信扩展自愈模块
 │   └── doctor.py                    # 一键体检工具
 ├── .github/workflows/
-│   └── daily-briefing.yml           # GitHub Actions 云端 10:00 定时工作流
+│   └── daily-briefing.yml           # GitHub Actions 云端 09:00 定时工作流
 └── outputs/                         # 公开脱敏简报样本归档
 ```

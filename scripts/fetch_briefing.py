@@ -312,7 +312,7 @@ def _fetch_api_yicai(feed_cfg: dict, cutoff_utc: datetime) -> tuple[list[dict], 
         with urllib.request.urlopen(req, timeout=15) as resp:
             items = json.loads(resp.read(2_000_000).decode("utf-8", "replace"))
         if not isinstance(items, list):
-            return [], None
+            raise ValueError("Unexpected API response")
         articles = []
         seen: set[str] = set()
         for it in items:
@@ -529,6 +529,8 @@ def _fetch_single_source(feed_cfg: dict, cutoff_utc: datetime) -> tuple[list[dic
             if not entries:
                 entries = root.findall(".//{http://www.w3.org/2005/Atom}entry")
 
+            if not entries and root.tag not in ("rss", "{http://www.w3.org/2005/Atom}feed"):
+                raise ValueError("Unrecognized feed format")
             articles = []
             seen_keys: set[str] = set()
             for entry in entries:

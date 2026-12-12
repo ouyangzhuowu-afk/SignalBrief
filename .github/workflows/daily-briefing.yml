@@ -2,76 +2,97 @@ name: SignalBrief Daily Cloud Briefing
 
 on:
   schedule:
-    # 每天北京时间 10:00（UTC 02:00）
-    - cron: '0 2 * * *'
+    # 北京时间每天 09:00
+    - cron: '0 1 * * *'
   workflow_dispatch:
     inputs:
       hours:
-        description: '回溯小时数'
-        required: false
+        description: 回溯小时数
         default: '24'
+      check_only:
+        description: 只检查信源，不归档或发邮件
+        type: boolean
+        default: false
 
 permissions:
   contents: write
 
+concurrency: signalbrief-daily
+
 jobs:
   daily-briefing:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
-      - name: Compute Beijing date
-        id: dt
+      - name: Collect both editions
+        env:
+          HOURS: ${{ inputs.hours || '24' }}
         run: |
-          echo "today=$(TZ='Asia/Shanghai' date +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+          today=$(TZ=Asia/Shanghai date +%F)
+          echo "TODAY=$today" >> "$GITHUB_ENV"
+          python scripts/daily.py --date "$today" --hours "$HOURS" --output "$RUNNER_TEMP/briefs"
 
-      - name: Fetch 50 deep RSS sources
-        run: |
-          HOURS="${{ github.event.inputs.hours || '24' }}"
-          python scripts/fetch_briefing.py --hours "$HOURS" --rss-only --rss-config config/rss_sources.json --out .latest_raw.json
-
-      - name: Generate briefing via LLM API (skipped if LLM_API_KEY is not configured)
-        id: gen
+      - name: Generate and archive available editions
+        if: ${{ !inputs.check_only }}
         env:
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
           LLM_PROVIDER: ${{ secrets.LLM_PROVIDER }}
           LLM_MODEL: ${{ secrets.LLM_MODEL }}
           LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
         run: |
-          if [ -z "$LLM_API_KEY" ]; then
-            echo "LLM_API_KEY secret is not configured; skipping cloud generation cleanly."
-            echo "generated=false" >> "$GITHUB_OUTPUT"
-            exit 0
+          dir="$RUNNER_TEMP/briefs"
+          mkdir -p outputs/think-tanks
+          for edition in daily think; do
+            test -s "$dir/$edition.md" || continue
+            path="outputs/$TODAY.md"
+            flags=()
+            if [[ $edition == think ]]; then
+              path="outputs/think-tanks/$TODAY.md"
+              flags=(--think)
+            fi
+            if [[ -n "$LLM_API_KEY" ]]; then
+              if python scripts/generate_briefing_api.py --raw "$dir/$edition.json" --out "$dir/generated.md" --date "$TODAY" "${flags[@]}"; then
+                mv "$dir/generated.md" "$dir/$edition.md"
+              else
+                echo "::warning::Using link digest for $edition"
+                touch "$dir/incomplete"
+              fi
+            fi
+            cp "$dir/$edition.md" "$path"
+            git add "$path"
+          done
+          if ! git diff --cached --quiet; then
+            git config user.name signalbrief-bot
+            git config user.email signalbrief-bot@users.noreply.github.com
+            git commit -m "chore(briefing): archive $TODAY"
+            git push
           fi
-          python scripts/generate_briefing_api.py --raw .latest_raw.json --out "outputs/${{ steps.dt.outputs.today }}.md" --date "${{ steps.dt.outputs.today }}"
-          echo "generated=true" >> "$GITHUB_OUTPUT"
 
-      - name: Push to QQ Mail (optional)
-        if: steps.gen.outputs.generated == 'true'
+      - name: Send separate QQ Mail messages
+        if: ${{ !inputs.check_only }}
         env:
           QQMAIL_EMAIL: ${{ secrets.QQMAIL_EMAIL }}
           QQMAIL_AUTH_CODE: ${{ secrets.QQMAIL_AUTH_CODE }}
           QQMAIL_TO: ${{ secrets.QQMAIL_TO }}
         run: |
-          if [ -z "$QQMAIL_EMAIL" ] || [ -z "$QQMAIL_AUTH_CODE" ]; then
-            echo "QQ Mail secrets not set; skipping email push."
+          if [[ -z "$QQMAIL_EMAIL" || -z "$QQMAIL_AUTH_CODE" ]]; then
+            echo "::warning::QQ Mail credentials missing, archive only"
             exit 0
           fi
-          python scripts/push_email.py --file "outputs/${{ steps.dt.outputs.today }}.md" --title "SignalBrief 每日信号简报 · ${{ steps.dt.outputs.today }}"
+          failed=0
+          for edition in daily think; do
+            file="$RUNNER_TEMP/briefs/$edition.md"
+            test -s "$file" || continue
+            title=每日信号简报
+            if [[ $edition == think ]]; then title=全球智库观察; fi
+            python scripts/push_email.py --file "$file" --title "SignalBrief $title · $TODAY" || failed=1
+          done
+          exit "$failed"
 
-      - name: Archive briefing to repository
-        if: steps.gen.outputs.generated == 'true'
-        run: |
-          git config user.name "signalbrief-bot"
-          git config user.email "signalbrief-bot@users.noreply.github.com"
-          git add "outputs/${{ steps.dt.outputs.today }}.md"
-          if ! git diff --cached --quiet; then
-            git commit -m "chore(briefing): archive ${{ steps.dt.outputs.today }}"
-            git push
-          fi
+      - name: Require complete coverage
+        run: test ! -f "$RUNNER_TEMP/briefs/incomplete"

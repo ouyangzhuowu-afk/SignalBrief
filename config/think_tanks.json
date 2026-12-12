@@ -1,0 +1,137 @@
+[
+  {
+    "name": "布鲁金斯学会",
+    "category": "美国",
+    "domain": "brookings.edu"
+  },
+  {
+    "name": "战略与国际研究中心（CSIS）",
+    "category": "美国",
+    "domain": "csis.org"
+  },
+  {
+    "name": "外交关系委员会（CFR）",
+    "category": "美国",
+    "domain": "cfr.org"
+  },
+  {
+    "name": "大西洋理事会",
+    "category": "美国",
+    "domain": "atlanticcouncil.org"
+  },
+  {
+    "name": "卡内基国际和平基金会",
+    "category": "美国",
+    "domain": "carnegieendowment.org"
+  },
+  {
+    "name": "威尔逊中心",
+    "category": "美国",
+    "domain": "wilsoncenter.org"
+  },
+  {
+    "name": "兰德公司（RAND）",
+    "category": "美国",
+    "domain": "rand.org"
+  },
+  {
+    "name": "传统基金会",
+    "category": "美国",
+    "domain": "heritage.org"
+  },
+  {
+    "name": "美国企业研究所（AEI）",
+    "category": "美国",
+    "domain": "aei.org"
+  },
+  {
+    "name": "卡托研究所",
+    "category": "美国",
+    "domain": "cato.org"
+  },
+  {
+    "name": "彼得森国际经济研究所（PIIE）",
+    "category": "美国",
+    "domain": "piie.com"
+  },
+  {
+    "name": "胡佛研究所",
+    "category": "美国",
+    "domain": "hoover.org"
+  },
+  {
+    "name": "全球发展中心（CGD）",
+    "category": "美国",
+    "domain": "cgdev.org"
+  },
+  {
+    "name": "查塔姆学会",
+    "category": "英国",
+    "domain": "chathamhouse.org"
+  },
+  {
+    "name": "国际战略研究所（IISS）",
+    "category": "英国",
+    "domain": "iiss.org"
+  },
+  {
+    "name": "皇家联合军种研究所（RUSI）",
+    "category": "英国",
+    "domain": "rusi.org"
+  },
+  {
+    "name": "海外发展研究所（ODI）",
+    "category": "英国",
+    "domain": "odi.org"
+  },
+  {
+    "name": "斯德哥尔摩国际和平研究所（SIPRI）",
+    "category": "欧洲大陆",
+    "domain": "sipri.org"
+  },
+  {
+    "name": "布鲁盖尔研究所",
+    "category": "欧洲大陆",
+    "domain": "bruegel.org"
+  },
+  {
+    "name": "基尔世界经济研究所（IfW）",
+    "category": "欧洲大陆",
+    "domain": "kielinstitut.de"
+  },
+  {
+    "name": "德国外交关系委员会（DGAP）",
+    "category": "欧洲大陆",
+    "domain": "dgap.org"
+  },
+  {
+    "name": "德国国际与安全事务研究所（SWP）",
+    "category": "欧洲大陆",
+    "domain": "swp-berlin.org"
+  },
+  {
+    "name": "德国发展与可持续性研究院（原DIE，现IDOS）",
+    "category": "欧洲大陆",
+    "domain": "idos-research.de"
+  },
+  {
+    "name": "法国国际关系研究所（IFRI）",
+    "category": "欧洲大陆",
+    "domain": "ifri.org"
+  },
+  {
+    "name": "罗伊研究所",
+    "category": "亚太",
+    "domain": "lowyinstitute.org"
+  },
+  {
+    "name": "观察家研究基金会（ORF）",
+    "category": "亚太",
+    "domain": "orfonline.org"
+  },
+  {
+    "name": "中国社会科学院（CASS）",
+    "category": "亚太",
+    "domain": "cass.cn"
+  }
+]
