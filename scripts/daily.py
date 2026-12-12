@@ -54,17 +54,19 @@ def collect(source, cutoff):
         "Bloomberg Markets": "bloomberg.com/markets",
         "CNBC Markets": "cnbc.com/markets",
         "The Economist Finance": "economist.com/finance-and-economics",
+        "量子位": "qbitai.com",
+        "极客公园": "geekpark.net",
         "知识分子": "zhishifenzi.com",
         "a16z": "a16z.com",
         "Import AI": "importai.substack.com",
     }
     site = domain or fallback.get(cfg["name"])
     if site:
-        locale = "hl=zh-CN&gl=CN&ceid=CN:zh-Hans" if site.endswith((".cn", "zhishifenzi.com")) else "hl=en-US&gl=US&ceid=US:en"
+        locale = "hl=zh-CN&gl=CN&ceid=CN:zh-Hans" if site.endswith((".cn", "zhishifenzi.com", "qbitai.com", "geekpark.net")) else "hl=en-US&gl=US&ceid=US:en"
         query = urlencode({"q": "site:" + site})
         cfg["url"] = f"https://news.google.com/rss/search?{query}&{locale}"
         # A dated older item verifies the index even on quiet days.
-        feeds, error = fb._fetch_single_source(cfg, cutoff - timedelta(days=90))
+        feeds, error = fb._fetch_single_source(cfg, cutoff - timedelta(days=365))
         if feeds:
             articles = [a for a in feeds[0]["articles"] if a["publishedAtUnixMs"] >= cutoff.timestamp() * 1000]
             if not articles:
