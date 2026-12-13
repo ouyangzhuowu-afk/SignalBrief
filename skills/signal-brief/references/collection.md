@@ -12,7 +12,7 @@
 在终端执行纯 Python 标准库脚本（无需 `pip install` 任何依赖，默认纯公开可靠信息源模式）：
 
 ```bash
-python <SKILL_OR_REPO_DIR>/scripts/fetch_briefing.py --hours 24 --rss-only --rss-config <SKILL_OR_REPO_DIR>/config/rss_sources.json --out <OUTPUT_DIR>/.latest_raw.json
+python <SKILL_OR_REPO_DIR>/scripts/fetch_briefing.py --hours 24 --rss-only --rss-config <ISOLATED_PUBLIC_CONFIG_DIR>/rss_sources.json --out <OUTPUT_DIR>/.latest_raw.json
 ```
 
 > - Windows 终端执行前请设置 UTF-8：`$OutputEncoding = [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); $env:PYTHONUTF8 = "1"`。
