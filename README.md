@@ -105,7 +105,7 @@ bash ./install.sh
 
 ## （可选）开启本机 QQ 邮箱推送
 
-如果想让本机生成的简报也自动发到邮箱，把 `config/qqmail_config.example.json` 复制一份命名为 `qqmail_config.json`（或直接编辑安装目录里的 `qqmail_config.json`），填入你的 QQ 邮箱和 16 位 SMTP 授权码即可：
+本机 Agent 仅在明确授权后发送邮件，配置凭证本身不代表授权。配置时把 `config/qqmail_config.example.json` 复制一份命名为 `qqmail_config.json`（或直接编辑安装目录里的 `qqmail_config.json`），填入你的 QQ 邮箱和 16 位 SMTP 授权码即可：
 
 ```json
 {
