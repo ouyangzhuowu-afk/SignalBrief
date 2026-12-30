@@ -2,8 +2,8 @@ name: SignalBrief Daily Cloud Briefing
 
 on:
   schedule:
-    # 10:00 Asia/Shanghai. The editor also triggers a run when both editions are ready.
-    - cron: '0 2 * * *'
+    # Beijing 10:00 and a catch-up at 10:35. Both read the current main branch.
+    - cron: '0,35 2 * * *'
   push:
     branches: [main]
     paths:
@@ -15,17 +15,46 @@ on:
         description: 回溯小时数
         default: '24'
       check_only:
-        description: 只检查信源，不归档或发邮件
+        description: 仅检查名单、SMTP 登录和信源，不归档或发信
         type: boolean
         default: true
 
 permissions:
-  contents: write
-
-concurrency: signalbrief-daily
+  contents: read
 
 jobs:
+  check:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.check_only
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify both lists and authenticate without submitting mail
+        env:
+          QQMAIL_EMAIL: ${{ secrets.QQMAIL_EMAIL }}
+          QQMAIL_AUTH_CODE: ${{ secrets.QQMAIL_AUTH_CODE }}
+          QQMAIL_TO: ${{ secrets.QQMAIL_TO }}
+          QQMAIL_BCC: ${{ secrets.QQMAIL_BCC }}
+          QQMAIL_EXCLUDE: ${{ secrets.QQMAIL_EXCLUDE }}
+        run: python -m scripts.cloud_delivery check
+      - name: Check source coverage without publishing
+        if: ${{ !cancelled() }}
+        env:
+          HOURS: ${{ inputs.hours }}
+        run: |
+          python scripts/daily.py --date "$(TZ=Asia/Shanghai date +%F)" --hours "$HOURS" --output "$RUNNER_TEMP/briefs"
+          test ! -f "$RUNNER_TEMP/briefs/incomplete"
+
   daily-briefing:
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || github.event.inputs.check_only == 'false')
+    concurrency: signalbrief-daily
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 55
     env:
@@ -38,102 +67,51 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Check editorial files and prevent a duplicate delivery
+      - name: Check editorial files and SMTP receipts
         id: gate
         env:
-          CHECK_ONLY: ${{ inputs.check_only || false }}
-        run: |
-          today=$(date +%F)
-          echo "TODAY=$today" >> "$GITHUB_ENV"
-          if [[ "$CHECK_ONLY" == true ]]; then
-            echo "collect=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if [[ -f outputs/.delivery-date && $(cat outputs/.delivery-date) == "$today" ]]; then
-            echo "Already claimed today's delivery. Check the earlier SMTP log."
-            exit 0
-          fi
-          if [[ -s "outputs/$today.md" && -s "outputs/think-tanks/$today.md" ]]; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          elif [[ "$GITHUB_EVENT_NAME" == push ]]; then
-            echo "Waiting for both editions."
-            exit 0
-          else
-            echo "collect=true" >> "$GITHUB_OUTPUT"
-          fi
-          echo "send=true" >> "$GITHUB_OUTPUT"
+          HAS_MODEL: ${{ secrets.LLM_API_KEY != '' }}
+        run: python -m scripts.cloud_delivery plan
 
-      - name: Count eligible recipients without sending
-        if: inputs.check_only && github.ref == 'refs/heads/main'
-        env:
-          QQMAIL_TO: ${{ secrets.QQMAIL_TO }}
-          QQMAIL_BCC: ${{ secrets.QQMAIL_BCC }}
-        run: |
-          python - <<'PY'
-          import os
-          from scripts.push_email import _mail_config
-          to, bcc = os.environ['QQMAIL_TO'], os.environ['QQMAIL_BCC']
-          for edition in ('daily', 'think'):
-              cfg = _mail_config('check@example.invalid', 'unused', to, bcc, edition=edition)
-              print(edition, 'eligible:', len(cfg['recipients']) if (to or bcc) else 0)
-          PY
-
-      - name: Collect both editions for source checks or API fallback
-        if: steps.gate.outputs.collect == 'true'
+      - name: Collect both editions for the configured API fallback
+        if: steps.gate.outputs.mode == 'generate'
         env:
           HOURS: ${{ inputs.hours || '24' }}
+          TODAY: ${{ steps.gate.outputs.day }}
         run: python scripts/daily.py --date "$TODAY" --hours "$HOURS" --output "$RUNNER_TEMP/briefs"
 
-      - name: Generate missing editions only with a configured model
-        if: steps.gate.outputs.send == 'true' && steps.gate.outputs.ready != 'true'
+      - name: Generate only missing editions
+        if: steps.gate.outputs.mode == 'generate'
         env:
+          TODAY: ${{ steps.gate.outputs.day }}
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
           LLM_PROVIDER: ${{ secrets.LLM_PROVIDER }}
           LLM_MODEL: ${{ secrets.LLM_MODEL }}
           LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
         run: |
-          if [[ -z "$LLM_API_KEY" ]]; then
-            echo "::error::Waiting for edited editions. No model configured. No link digest sent."
-            exit 1
-          fi
           dir="$RUNNER_TEMP/briefs"
           mkdir -p outputs/think-tanks
           test -s "outputs/$TODAY.md" || python scripts/generate_briefing_api.py --raw "$dir/daily.json" --out "outputs/$TODAY.md" --date "$TODAY"
           test -s "outputs/think-tanks/$TODAY.md" || python scripts/generate_briefing_api.py --raw "$dir/think.json" --out "outputs/think-tanks/$TODAY.md" --date "$TODAY" --think
 
-      - name: Validate the final copy and claim one delivery at or after 10 Beijing time
-        if: steps.gate.outputs.send == 'true'
+      - name: Validate the final copy and wait until 10 Beijing time
+        if: steps.gate.outputs.mode == 'ready' || steps.gate.outputs.mode == 'generate'
+        env:
+          TODAY: ${{ steps.gate.outputs.day }}
         run: |
           python scripts/check_edition.py daily "$TODAY" "outputs/$TODAY.md"
           python scripts/check_edition.py think "$TODAY" "outputs/think-tanks/$TODAY.md"
           delay=$(( $(date -d "$TODAY 10:00:00" +%s) - $(date +%s) ))
           if (( delay > 2400 )); then echo "::error::Too early for delivery"; exit 1; fi
           if (( delay > 0 )); then sleep "$delay"; fi
-          test "$(date +%F)" = "$TODAY"
-          echo "$TODAY" > outputs/.delivery-date
-          git add outputs/.delivery-date "outputs/$TODAY.md" "outputs/think-tanks/$TODAY.md"
-          git config user.name signalbrief-bot
-          git config user.email signalbrief-bot@users.noreply.github.com
-          git commit -m "chore(briefing): reserve $TODAY delivery"
-          git push origin HEAD:main
 
-      - name: Send separate QQ Mail messages
-        if: steps.gate.outputs.send == 'true'
+      - name: Reserve, send and record QQ Mail acceptance per edition
+        if: steps.gate.outputs.mode == 'ready' || steps.gate.outputs.mode == 'generate'
         env:
+          TODAY: ${{ steps.gate.outputs.day }}
           QQMAIL_EMAIL: ${{ secrets.QQMAIL_EMAIL }}
           QQMAIL_AUTH_CODE: ${{ secrets.QQMAIL_AUTH_CODE }}
           QQMAIL_TO: ${{ secrets.QQMAIL_TO }}
           QQMAIL_BCC: ${{ secrets.QQMAIL_BCC }}
-        run: |
-          if [[ -z "$QQMAIL_EMAIL" || -z "$QQMAIL_AUTH_CODE" || ( -z "$QQMAIL_TO" && -z "$QQMAIL_BCC" ) ]]; then
-            echo "::error::QQ Mail settings missing"
-            exit 1
-          fi
-          failed=0
-          python scripts/push_email.py --edition daily --file "outputs/$TODAY.md" --title "SignalBrief 每日信号简报 · $TODAY" || failed=1
-          python scripts/push_email.py --edition think --file "outputs/think-tanks/$TODAY.md" --title "SignalBrief 全球智库观察 · $TODAY" || failed=1
-          exit "$failed"
-
-      - name: Require complete coverage on manual source checks
-        if: inputs.check_only
-        run: test ! -f "$RUNNER_TEMP/briefs/incomplete"
+          QQMAIL_EXCLUDE: ${{ secrets.QQMAIL_EXCLUDE }}
+        run: python -m scripts.cloud_delivery send

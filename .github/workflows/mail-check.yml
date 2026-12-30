@@ -1,0 +1,34 @@
+name: SignalBrief SMTP preflight
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/daily-briefing.yml'
+      - '.github/workflows/mail-check.yml'
+      - 'scripts/cloud_delivery.py'
+      - 'scripts/push_email.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  login-only:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify both lists and authenticate without submitting mail
+        env:
+          QQMAIL_EMAIL: ${{ secrets.QQMAIL_EMAIL }}
+          QQMAIL_AUTH_CODE: ${{ secrets.QQMAIL_AUTH_CODE }}
+          QQMAIL_TO: ${{ secrets.QQMAIL_TO }}
+          QQMAIL_BCC: ${{ secrets.QQMAIL_BCC }}
+          QQMAIL_EXCLUDE: ${{ secrets.QQMAIL_EXCLUDE }}
+        run: python -m scripts.cloud_delivery check

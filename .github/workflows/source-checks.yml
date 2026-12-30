@@ -22,7 +22,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Offline tests
-        run: python -B -m unittest discover -s tests -v
+        run: python -B -m unittest discover -s tests -v --buffer
       - name: Check public sources without publishing or sending
         run: |
           python -B scripts/daily.py --date "$(TZ=Asia/Shanghai date +%F)" --hours 24 --output "$RUNNER_TEMP/briefs"

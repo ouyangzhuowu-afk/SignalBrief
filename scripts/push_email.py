@@ -5,12 +5,14 @@ import json
 import os
 import re
 import smtplib
+import ssl
 import sys
+from contextlib import contextmanager, suppress
 from datetime import datetime, timezone, timedelta
 from email.header import Header
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
-from email.utils import parseaddr
+from email.utils import formatdate, make_msgid, parseaddr
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 CONFIG_PATH = os.path.join(SCRIPT_DIR, "qqmail_config.json")
@@ -43,6 +45,10 @@ def _mail_config(email, auth_code, to, bcc, exclude=None, *, edition='daily'):
     visible = _parse_email_list(to if to or bcc else email)
     hidden = _parse_email_list(bcc)
     excluded = _parse_email_list(os.getenv("QQMAIL_EXCLUDE")) + _parse_email_list(exclude)
+    return _filter_recipients(email, auth_code, visible, hidden, excluded, edition)
+
+
+def _filter_recipients(email, auth_code, visible, hidden, excluded, edition):
     seen = {addr.casefold() for addr in excluded}
     recipients = []
     for addr in visible + hidden:
@@ -55,6 +61,53 @@ def _mail_config(email, auth_code, to, bcc, exclude=None, *, edition='daily'):
     # Never promote a previously hidden recipient to the visible To header.
     primary = visible[0] if visible and visible[0] in recipients else "undisclosed-recipients:;"
     return {"email": email, "auth_code": auth_code, "to_email": primary, "recipients": recipients}
+
+
+def _valid_address(addr: str) -> bool:
+    # SMTPUTF8 is not requested. Only accept plain ASCII mailbox addresses.
+    local, _, domain = addr.partition("@")
+    return bool(
+        len(addr) <= 254 and len(local) <= 64 and "." in domain
+        and all(re.fullmatch(r"[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+", atom)
+                for atom in local.split("."))
+        and all(re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?", label)
+                for label in domain.split("."))
+    )
+
+
+def _cloud_addresses(key: str) -> list[str]:
+    # Fail closed on a malformed entry, even when the other addresses are valid.
+    raw = os.getenv(key, "").strip()
+    addresses = []
+    for part in re.split(r"[,;，；\r\n]+", raw):
+        part = part.strip()
+        match = re.fullmatch(r"[^<>@:]*<([^<>]+)>", part)
+        addresses.extend([match[1]] if match else part.split())
+    if (raw and not addresses) or not all(map(_valid_address, addresses)):
+        raise ValueError(f"Invalid address list in {key}")
+    return addresses
+
+
+class NoRecipients(ValueError):
+    """An otherwise valid subscription list has no readers for this edition."""
+
+
+def load_cloud_config(edition: str) -> dict:
+    """Read only cloud secrets. Never infer a subscription from the sender."""
+    email = os.getenv("QQMAIL_EMAIL", "").strip()
+    auth_code = os.getenv("QQMAIL_AUTH_CODE", "").strip()
+    if edition not in ("daily", "think"):
+        raise ValueError("Invalid edition")
+    if not _valid_address(email) or not re.fullmatch(r"[!-~]+", auth_code):
+        raise ValueError("Missing or invalid QQ Mail credentials")
+    to = _cloud_addresses("QQMAIL_TO")
+    bcc = _cloud_addresses("QQMAIL_BCC")
+    if not (to or bcc):
+        raise ValueError("Missing explicit QQ Mail recipients")
+    cfg = _filter_recipients(email, auth_code, to, bcc, _cloud_addresses("QQMAIL_EXCLUDE"), edition)
+    if not cfg["recipients"]:
+        raise NoRecipients(f"No eligible recipients for {edition}")
+    return cfg
 
 
 def load_config(edition="daily") -> dict:
@@ -330,6 +383,82 @@ def md_to_html(md_text: str) -> str:
     )
 
 
+@contextmanager
+def _session(cfg):
+    server = smtplib.SMTP_SSL("smtp.qq.com", 465, timeout=20, context=ssl.create_default_context())
+    try:
+        server.login(cfg["email"], cfg["auth_code"])
+        yield server
+    finally:
+        # A malformed QUIT response cannot undo a successful DATA transaction.
+        with suppress(Exception):
+            server.quit()
+        with suppress(Exception):
+            server.close()
+
+
+def _report_error(stage, exc):
+    # Never log the exception text. It can include addresses or server echoes.
+    code = getattr(exc, "smtp_code", None)
+    suffix = f" ({code})" if isinstance(code, int) else ""
+    print(f"QQ Mail {stage}: {type(exc).__name__}{suffix}", file=sys.stderr)
+
+
+def verify_login(cfg) -> bool:
+    """Authenticate without issuing MAIL, RCPT or DATA."""
+    try:
+        with _session(cfg):
+            return True
+    except Exception as exc:
+        _report_error("login", exc)
+        return False
+
+
+def _payload(cfg, md_content, title, edition):
+    is_think = md_content.startswith("# SignalBrief 全球智库观察 · ")
+    if not md_content.strip() or edition not in ("daily", "think") or is_think != (edition == "think"):
+        raise ValueError("Empty or mismatched edition")
+    if not cfg["recipients"]:
+        raise ValueError("No eligible recipients")
+    msg = MIMEMultipart("alternative")
+    msg["From"] = cfg["email"]
+    msg["To"] = cfg["to_email"] if len(cfg["recipients"]) == 1 else "undisclosed-recipients:;"
+    msg["Subject"] = Header(title, "utf-8")
+    msg["Date"] = formatdate()
+    msg["Message-ID"] = make_msgid(domain=cfg["email"].rsplit("@", 1)[-1])
+    msg.attach(MIMEText(md_content, "plain", "utf-8"))
+    msg.attach(MIMEText(md_to_html(md_content), "html", "utf-8"))
+    return msg.as_string()
+
+
+def deliver(cfg, md_content, title, edition) -> str:
+    """Report SMTP acceptance, not inbox arrival. Never replay an uncertain submission."""
+    stage = "prepare"
+    try:
+        payload = _payload(cfg, md_content.strip(), title, edition)
+        recipients = cfg["recipients"]
+        stage = "login"
+        with _session(cfg) as server:
+            stage = "submit"
+            refused = server.sendmail(cfg["email"], recipients, payload)
+    except Exception as exc:
+        _report_error(stage, exc)
+        if stage != "submit" or isinstance(exc, (
+                smtplib.SMTPSenderRefused, smtplib.SMTPRecipientsRefused,
+                smtplib.SMTPHeloError, smtplib.SMTPNotSupportedError)):
+            return "failed"
+        if isinstance(exc, smtplib.SMTPResponseException) and 400 <= exc.smtp_code < 600:
+            return "failed"
+        return "unknown"
+    if not isinstance(refused, dict) or not refused.keys() <= set(recipients):
+        return "unknown"
+    accepted = len(recipients) - len(refused)
+    print(f"QQ Mail {edition}: accepted={accepted}, refused={len(refused)}")
+    if refused:
+        return "partial" if accepted else "failed"
+    return "accepted"
+
+
 def main() -> int:
     tz_cn = timezone(timedelta(hours=8))
     today = datetime.now(tz_cn).strftime("%Y-%m-%d")
@@ -347,32 +476,20 @@ def main() -> int:
     parser.add_argument("--edition", choices=("daily", "think"), default="daily")
     args = parser.parse_args()
 
-    cfg = load_config(args.edition)
-    recipients = cfg["recipients"]
-    if not recipients:
-        print("Skipped: no eligible recipients")
-        return 0
-    with open(args.file, "r", encoding="utf-8") as f:
-        md_content = f.read().strip()
-    if not md_content:
-        raise RuntimeError(f"Briefing file is empty: {args.file}")
-
-    if args.edition == "think" and not md_content.startswith("# SignalBrief 全球智库观察 · "):
-        raise ValueError("Expected the independent think tank edition")
-
-    msg = MIMEMultipart("alternative")
-    msg["From"] = cfg["email"]
-    msg["To"] = cfg["to_email"] if len(recipients) == 1 else "undisclosed-recipients:;"
-    msg["Subject"] = Header(args.title, "utf-8")
-    msg.attach(MIMEText(md_content, "plain", "utf-8"))
-    msg.attach(MIMEText(md_to_html(md_content), "html", "utf-8"))
-
-    with smtplib.SMTP_SSL("smtp.qq.com", 465, timeout=20) as server:
-        server.login(cfg["email"], cfg["auth_code"])
-        server.sendmail(cfg["email"], recipients, msg.as_string())
-
-    print(f"OK: sent '{args.title}' to {len(recipients)} recipient(s) via QQ Mail SMTP")
-    return 0
+    try:
+        loader = load_cloud_config if os.getenv("GITHUB_ACTIONS") == "true" else load_config
+        cfg = loader(args.edition)
+        if not cfg["recipients"]:
+            print("No eligible recipients", file=sys.stderr)
+            return 1
+        with open(args.file, "r", encoding="utf-8") as f:
+            md_content = f.read()
+    except (OSError, ValueError, RuntimeError) as exc:
+        _report_error("configuration or input file", exc)
+        return 1
+    status = deliver(cfg, md_content, args.title, args.edition)
+    print(f"QQ Mail {args.edition}: {status}")
+    return 0 if status == "accepted" else 1
 
 
 if __name__ == "__main__":
