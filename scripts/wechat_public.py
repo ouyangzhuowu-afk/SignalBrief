@@ -127,6 +127,17 @@ def from_daily(data, configs, now):
     return checked(groups), end
 
 
+def stage_candidate(path, directory):
+    # Normalize only new candidates. Text transports may add a final LF.
+    # Hash the exact bytes the Drive connector must upload.
+    payload = path.read_bytes().rstrip(b"\r\n") + b"\n"
+    path.write_bytes(payload)
+    sha = hashlib.sha256(payload).hexdigest()
+    candidate = directory / ("wechat-candidate-" + sha + ".json")
+    path.replace(candidate)
+    return candidate, sha, len(payload)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline", required=True, type=Path)
@@ -154,10 +165,8 @@ def main():
         if not refresh(path, now, groups):
             print(json.dumps(dict(status="UNCHANGED", **stats)))
             return
-        sha = hashlib.sha256(path.read_bytes()).hexdigest()
-        candidate = mirror.parent / ("wechat-candidate-" + sha + ".json")
-        path.replace(candidate)
-        print(json.dumps(dict(status="UPDATED", path=str(candidate), sha256=sha,
+        candidate, sha, size = stage_candidate(path, mirror.parent)
+        print(json.dumps(dict(status="UPDATED", path=str(candidate), sha256=sha, size=size,
                               new=len(links(groups) - links(json.loads(original)["rssFeeds"])),
                               **stats), ensure_ascii=False))
 

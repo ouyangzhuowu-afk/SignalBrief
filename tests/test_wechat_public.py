@@ -1,4 +1,5 @@
 """Offline checks for the daily WeChat handoff. No HTTP or Drive calls."""
+import hashlib
 import json
 import sys
 import unittest
@@ -59,6 +60,21 @@ class SnapshotTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             wx.refresh(self.path, NOW, [feed(article("new"))])
         self.assertEqual(self.path.read_bytes(), before)
+
+    def test_staging_checksums_match_exact_bytes_and_leave_baseline_untouched(self):
+        self.assertTrue(wx.refresh(self.path, NOW, [feed(article("first"))]))
+        before = self.path.read_bytes()
+        payload = before.rstrip(b"\n") + b"\n"
+        for ending in (b"", b"\n", b"\r\n", b"\n\n"):
+            with self.subTest(ending=ending):
+                staged = self.path.parent / "new.json"
+                staged.write_bytes(before.rstrip(b"\n") + ending)
+                candidate, sha, size = wx.stage_candidate(staged, self.path.parent)
+                self.assertEqual(candidate.read_bytes(), payload)
+                self.assertEqual(size, len(payload))
+                self.assertEqual(sha, hashlib.sha256(candidate.read_bytes()).hexdigest())
+                self.assertEqual(json.loads(payload), json.loads(before))
+                self.assertEqual(self.path.read_bytes(), before)
 
     def test_sensitive_content_does_not_replace_last_good_snapshot(self):
         wx.refresh(self.path, NOW, [feed(article("first"))])
