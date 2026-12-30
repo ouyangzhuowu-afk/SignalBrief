@@ -70,6 +70,24 @@ class MailFilterTests(unittest.TestCase):
                 self.assertEqual(result["recipients"], ["keep@example.org", "hidden@example.org"])
                 self.assertEqual(result["to_email"], "undisclosed-recipients:;")
 
+    def test_think_only_subscriber_and_other_readers(self):
+        os.environ.update(QQMAIL_TO="removed@example.org", QQMAIL_BCC="other@example.org")
+        self.assertEqual(mail.load_config("daily")["recipients"], ["other@example.org"])
+        self.assertEqual(mail.load_config("think")["recipients"],
+                         ["removed@example.org", "other@example.org"])
+        os.environ["QQMAIL_EXCLUDE"] = "other@example.org"
+        self.assertEqual(mail.load_config("think")["recipients"], ["removed@example.org"])
+        self.assertEqual(mail.load_config()["recipients"], [])
+
+    def test_wrong_file_cannot_reach_think_only_subscriber(self):
+        os.environ["QQMAIL_TO"] = "removed@example.org"
+        with patch.object(mail.smtplib, "SMTP_SSL") as smtp, \
+                patch("builtins.open", mock_open(read_data="# SignalBrief 每日信号简报 · 2026-12-30")), \
+                patch("sys.argv", ["mailer", "--file", "daily.md", "--edition", "think"]):
+            with self.assertRaises(ValueError):
+                mail.main()
+            smtp.assert_not_called()
+
     def test_unconfigured_recipient_default(self):
         self.assertEqual(mail.load_config()["recipients"], ["sender@example.org"])
 

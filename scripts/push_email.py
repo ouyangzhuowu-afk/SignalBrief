@@ -34,7 +34,7 @@ def _parse_email_list(raw) -> list[str]:
     return out
 
 
-def _mail_config(email, auth_code, to, bcc, exclude=None):
+def _mail_config(email, auth_code, to, bcc, exclude=None, *, edition='daily'):
     if not email or not auth_code:
         raise RuntimeError(
             "Missing 'email' or 'auth_code' (set QQMAIL_EMAIL / QQMAIL_AUTH_CODE env vars or qqmail_config.json)"
@@ -47,7 +47,8 @@ def _mail_config(email, auth_code, to, bcc, exclude=None):
     recipients = []
     for addr in visible + hidden:
         key = addr.casefold()
-        if key in seen or hashlib.sha256(key.encode("utf-8")).hexdigest() in OPT_OUT_SHA256:
+        if key in seen or (edition != "think" and
+                           hashlib.sha256(key.encode("utf-8")).hexdigest() in OPT_OUT_SHA256):
             continue
         seen.add(key)
         recipients.append(addr)
@@ -56,13 +57,13 @@ def _mail_config(email, auth_code, to, bcc, exclude=None):
     return {"email": email, "auth_code": auth_code, "to_email": primary, "recipients": recipients}
 
 
-def load_config() -> dict:
+def load_config(edition="daily") -> dict:
     env_email = (os.environ.get("QQMAIL_EMAIL") or "").strip()
     env_auth = (os.environ.get("QQMAIL_AUTH_CODE") or "").strip()
     env_to = (os.environ.get("QQMAIL_TO") or "").strip()
     env_bcc = (os.environ.get("QQMAIL_BCC") or "").strip()
     if env_email and env_auth:
-        return _mail_config(env_email, env_auth, env_to, env_bcc)
+        return _mail_config(env_email, env_auth, env_to, env_bcc, edition=edition)
 
     cfg_candidates = [
         CONFIG_PATH,
@@ -74,7 +75,7 @@ def load_config() -> dict:
     email = (cfg.get("email") or "").strip()
     auth_code = (cfg.get("auth_code") or "").strip()
     return _mail_config(email, auth_code, cfg.get("to_email"),
-                        cfg.get("bcc_emails") or cfg.get("to_emails"), cfg.get("exclude_emails"))
+                        cfg.get("bcc_emails") or cfg.get("to_emails"), cfg.get("exclude_emails"), edition=edition)
 
 
 def inline_md(text: str) -> str:
@@ -343,9 +344,10 @@ def main() -> int:
         default=f"每日可靠信息源简报 · {today}",
         help="Email subject",
     )
+    parser.add_argument("--edition", choices=("daily", "think"), default="daily")
     args = parser.parse_args()
 
-    cfg = load_config()
+    cfg = load_config(args.edition)
     recipients = cfg["recipients"]
     if not recipients:
         print("Skipped: no eligible recipients")
@@ -354,6 +356,9 @@ def main() -> int:
         md_content = f.read().strip()
     if not md_content:
         raise RuntimeError(f"Briefing file is empty: {args.file}")
+
+    if args.edition == "think" and not md_content.startswith("# SignalBrief 全球智库观察 · "):
+        raise ValueError("Expected the independent think tank edition")
 
     msg = MIMEMultipart("alternative")
     msg["From"] = cfg["email"]
