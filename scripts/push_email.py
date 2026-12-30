@@ -1,4 +1,5 @@
 import argparse
+import hashlib
 import html
 import json
 import os
@@ -9,37 +10,59 @@ from datetime import datetime, timezone, timedelta
 from email.header import Header
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+from email.utils import parseaddr
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 CONFIG_PATH = os.path.join(SCRIPT_DIR, "qqmail_config.json")
+
+# Keep opted-out addresses out of the public repository and delivery logs.
+OPT_OUT_SHA256 = frozenset({
+    "e687295fe6c5e9ec407fbd452ead84c098af8203acb24abbc81522334e6ce062",
+})
 
 
 def _parse_email_list(raw) -> list[str]:
     if not raw:
         return []
-    if isinstance(raw, list):
-        items = raw
-    else:
-        items = re.split(r"[,;\s]+", str(raw))
-    out: list[str] = []
-    seen: set[str] = set()
-    for x in items:
-        addr = str(x).strip()
-        if addr and "@" in addr and addr.lower() not in seen:
-            seen.add(addr.lower())
-            out.append(addr)
+    out = []
+    for item in raw if isinstance(raw, list) else [raw]:
+        for token in re.split(r"[,;\s]+", str(item)):
+            if "@" in token:
+                addr = parseaddr(token)[1]
+                if addr.count("@") == 1:
+                    out.append(addr)
     return out
+
+
+def _mail_config(email, auth_code, to, bcc, exclude=None):
+    if not email or not auth_code:
+        raise RuntimeError(
+            "Missing 'email' or 'auth_code' (set QQMAIL_EMAIL / QQMAIL_AUTH_CODE env vars or qqmail_config.json)"
+        )
+    # Apply the legacy sender default only before filtering an unconfigured list.
+    visible = _parse_email_list(to if to or bcc else email)
+    hidden = _parse_email_list(bcc)
+    excluded = _parse_email_list(os.getenv("QQMAIL_EXCLUDE")) + _parse_email_list(exclude)
+    seen = {addr.casefold() for addr in excluded}
+    recipients = []
+    for addr in visible + hidden:
+        key = addr.casefold()
+        if key in seen or hashlib.sha256(key.encode("utf-8")).hexdigest() in OPT_OUT_SHA256:
+            continue
+        seen.add(key)
+        recipients.append(addr)
+    # Never promote a previously hidden recipient to the visible To header.
+    primary = visible[0] if visible and visible[0] in recipients else "undisclosed-recipients:;"
+    return {"email": email, "auth_code": auth_code, "to_email": primary, "recipients": recipients}
 
 
 def load_config() -> dict:
     env_email = (os.environ.get("QQMAIL_EMAIL") or "").strip()
     env_auth = (os.environ.get("QQMAIL_AUTH_CODE") or "").strip()
-    env_to = (os.environ.get("QQMAIL_TO") or env_email).strip()
+    env_to = (os.environ.get("QQMAIL_TO") or "").strip()
     env_bcc = (os.environ.get("QQMAIL_BCC") or "").strip()
     if env_email and env_auth:
-        recipients = _parse_email_list(env_to) + _parse_email_list(env_bcc)
-        primary = recipients[0] if recipients else env_email
-        return {"email": env_email, "auth_code": env_auth, "to_email": primary, "recipients": list(dict.fromkeys(recipients or [env_email]))}
+        return _mail_config(env_email, env_auth, env_to, env_bcc)
 
     cfg_candidates = [
         CONFIG_PATH,
@@ -50,15 +73,8 @@ def load_config() -> dict:
         cfg = json.load(f)
     email = (cfg.get("email") or "").strip()
     auth_code = (cfg.get("auth_code") or "").strip()
-    to_list = _parse_email_list(cfg.get("to_email") or email)
-    bcc_list = _parse_email_list(cfg.get("bcc_emails") or cfg.get("to_emails"))
-    recipients = list(dict.fromkeys((to_list or [email]) + bcc_list))
-    primary = recipients[0] if recipients else email
-    if not email or not auth_code:
-        raise RuntimeError(
-            "Missing 'email' or 'auth_code' (set QQMAIL_EMAIL / QQMAIL_AUTH_CODE env vars or qqmail_config.json)"
-        )
-    return {"email": email, "auth_code": auth_code, "to_email": primary, "recipients": recipients}
+    return _mail_config(email, auth_code, cfg.get("to_email"),
+                        cfg.get("bcc_emails") or cfg.get("to_emails"), cfg.get("exclude_emails"))
 
 
 def inline_md(text: str) -> str:
@@ -330,6 +346,10 @@ def main() -> int:
     args = parser.parse_args()
 
     cfg = load_config()
+    recipients = cfg["recipients"]
+    if not recipients:
+        print("Skipped: no eligible recipients")
+        return 0
     with open(args.file, "r", encoding="utf-8") as f:
         md_content = f.read().strip()
     if not md_content:
@@ -342,7 +362,6 @@ def main() -> int:
     msg.attach(MIMEText(md_content, "plain", "utf-8"))
     msg.attach(MIMEText(md_to_html(md_content), "html", "utf-8"))
 
-    recipients = cfg.get("recipients") or [cfg["to_email"]]
     with smtplib.SMTP_SSL("smtp.qq.com", 465, timeout=20) as server:
         server.login(cfg["email"], cfg["auth_code"])
         server.sendmail(cfg["email"], recipients, msg.as_string())

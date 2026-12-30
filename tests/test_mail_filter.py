@@ -1,0 +1,78 @@
+"""Offline opt-out checks for both briefing editions."""
+import hashlib
+import json
+import os
+import unittest
+from email import message_from_string
+from unittest.mock import mock_open, patch
+
+from scripts import push_email as mail
+
+
+class MailFilterTests(unittest.TestCase):
+    def setUp(self):
+        env = {"QQMAIL_EMAIL": "sender@example.org", "QQMAIL_AUTH_CODE": "dummy"}
+        blocked = hashlib.sha256(b"removed@example.org").hexdigest()
+        for p in (patch.dict(os.environ, env, clear=True),
+                  patch.object(mail, "OPT_OUT_SHA256", {blocked})):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_to_bcc_and_additional_exclusions(self):
+        os.environ.update(
+            QQMAIL_TO="first@example.org; Removed <REMOVED@example.org>, second@example.org",
+            QQMAIL_BCC="removed@example.org THIRD@EXAMPLE.ORG first@EXAMPLE.org",
+            QQMAIL_EXCLUDE="third@example.org",
+        )
+        cfg = mail.load_config()
+        self.assertEqual(cfg["to_email"], "first@example.org")
+        self.assertEqual(cfg["recipients"], ["first@example.org", "second@example.org"])
+
+    def test_bcc_stays_hidden_and_sender_can_still_authenticate(self):
+        os.environ.update(QQMAIL_EMAIL="removed@example.org",
+                          QQMAIL_TO="REMOVED@EXAMPLE.ORG",
+                          QQMAIL_BCC="hidden@example.org")
+        for title in ("Daily", "Think"):
+            with self.subTest(title=title), patch.object(mail.smtplib, "SMTP_SSL") as smtp, \
+                    patch("builtins.open", mock_open(read_data="# Test")), \
+                    patch("sys.argv", ["mailer", "--file", "dummy.md", "--title", title]):
+                self.assertEqual(mail.main(), 0)
+                server = smtp.return_value.__enter__.return_value
+                server.login.assert_called_once_with("removed@example.org", "dummy")
+                server.sendmail.assert_called_once()
+                sender, recipients, payload = server.sendmail.call_args.args
+                self.assertEqual(sender, "removed@example.org")
+                self.assertEqual(recipients, ["hidden@example.org"])
+                self.assertNotIn("hidden@example.org", payload)
+                self.assertEqual(message_from_string(payload)["To"], "undisclosed-recipients:;")
+
+    def test_no_sender_fallback_after_filtering(self):
+        for env in ({"QQMAIL_EMAIL": "removed@example.org"},
+                    {"QQMAIL_TO": "removed@example.org"},
+                    {"QQMAIL_BCC": "removed@example.org"},
+                    {"QQMAIL_EXCLUDE": "sender@example.org"}):
+            with self.subTest(env=env), patch.dict(os.environ, env), \
+                    patch.object(mail.smtplib, "SMTP_SSL") as smtp, patch("sys.argv", ["mailer"]):
+                self.assertEqual(mail.main(), 0)
+                smtp.assert_not_called()
+
+    def test_file_config_and_legacy_list(self):
+        os.environ.clear()
+        os.environ["QQMAIL_EXCLUDE"] = "other@example.org"
+        for field in ("bcc_emails", "to_emails"):
+            cfg = {"email": "sender@example.org", "auth_code": "dummy",
+                   "to_email": ["Removed@example.org", "keep@example.org"],
+                   field: ["keep@EXAMPLE.ORG", "hidden@example.org", "other@example.org",
+                           "removed@example.org", "local@example.org"],
+                   "exclude_emails": ["local@example.org"]}
+            with self.subTest(field=field), patch("builtins.open", mock_open(read_data=json.dumps(cfg))):
+                result = mail.load_config()
+                self.assertEqual(result["recipients"], ["keep@example.org", "hidden@example.org"])
+                self.assertEqual(result["to_email"], "undisclosed-recipients:;")
+
+    def test_unconfigured_recipient_default(self):
+        self.assertEqual(mail.load_config()["recipients"], ["sender@example.org"])
+
+
+if __name__ == "__main__":
+    unittest.main()
