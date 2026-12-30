@@ -222,8 +222,7 @@
     {
       "name": "晚点LatePost",
       "category": "longform",
-      "type": "api_latepost",
-      "url": "https://www.latepost.com/site/index",
+      "url": "https://www.latepost.com/rss.xml",
       "maxItems": 8
     },
     {

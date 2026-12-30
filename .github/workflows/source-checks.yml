@@ -1,0 +1,29 @@
+name: SignalBrief source checks
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'config/rss_sources*.json'
+      - 'config/think_tanks.json'
+      - 'scripts/*.py'
+      - 'tests/*.py'
+      - '.github/workflows/source-checks.yml'
+permissions:
+  contents: read
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Offline tests
+        run: python -B -m unittest discover -s tests -v
+      - name: Check public sources without publishing or sending
+        run: |
+          python -B scripts/daily.py --date "$(TZ=Asia/Shanghai date +%F)" --hours 24 --output "$RUNNER_TEMP/briefs"
+          test ! -f "$RUNNER_TEMP/briefs/incomplete"

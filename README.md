@@ -1,11 +1,11 @@
 # SignalBrief（信标简报）
 
 > 每天一份高信息密度、跨源交叉印证的深度情报简报——**全主流 AI Agent 通吃，零第三方依赖，开箱即用**。  
-> 内置 **50 个实测直连的全球可靠中英文深度信息源**（含 36氪、晚点LatePost、晚点聊、第一财经、华尔街见闻、知识分子等官方源，覆盖 AI / 科技、宏观财经、出海创业、深度长文与播客），支持通过本地私有 `rss_sources.local.json` 自动合并 **WeWe-RSS 微信公众号订阅**，纯 Python 标准库实现，约 9 秒抓完，**不含任何个人聊天记录或密钥**。
+> 内置 **50 个公开信息源及 25 个免登录公众号**（含 36氪、晚点LatePost、晚点聊、第一财经、华尔街见闻、知识分子等官方源，覆盖 AI / 科技、宏观财经、出海创业、深度长文与播客），支持通过本地私有 `rss_sources.local.json` 自动合并 **WeWe-RSS 微信公众号订阅**，纯 Python 标准库实现，**不含任何个人聊天记录或密钥**。
 
 ---
 
-> **懒得自己折腾？** 信得过我的朋友直接把你的邮箱发我，**完全免配置**，每天上午 10:00 把完整版（50 个公开直连源 + 49 个精选微信公众号）同步直推到你邮箱。
+> **懒得自己折腾？** 订阅后，每天上午 10:00 起将完整版（50 个公开直连源 + 25 个免登录公众号）同步直推到你邮箱。
 
 ---
 
@@ -21,7 +21,7 @@
 | **Antigravity** | 每天 10:00 自动定时 Sidecar + 全局 Skill | 重启后每天上午 **10:00 自动生成并推邮箱**，也可随时手动触发 |
 | **豆包 / Kimi / DeepSeek / ChatGPT** | 一键打包器 `run-for-doubao.bat` / `export_for_chat.py` | **双击打包**（9 秒抓完 50 源生成 `.txt`），直接拖进豆包发送秒出深报 |
 | **Cursor / Windsurf / CodeBuddy** | 根目录 `AGENTS.md` + 标准 `SKILL.md` | 克隆后用编辑器打开，直接对话让 AI 生成今日简报 |
-| **GitHub 云端定时（全自动）** | `.github/workflows/daily-briefing.yml` | Fork 后填 API Key，**北京时间每天 09:00 计划启动** |
+| **GitHub 云端定时（全自动）** | `.github/workflows/daily-briefing.yml` | Fork 后填 API Key，**北京时间每天 10:00 计划启动** |
 
 ---
 
@@ -82,7 +82,7 @@ bash ./install.sh
 
 ---
 
-#### 3. GitHub Actions 云端双刊（北京时间 09:00）
+#### 3. GitHub Actions 云端双刊（北京时间 10:00）
 
 1. 点击本仓库右上角 **Fork** 到你的 GitHub 账号下。
 2. 进入你仓库的 `Settings -> Secrets and variables -> Actions -> New repository secret`，添加：
@@ -93,13 +93,15 @@ bash ./install.sh
 | `LLM_PROVIDER` | 否 | `gemini`（默认）或 `openai` |
 | `LLM_MODEL` | 否 | 默认 `gemini-2.5-pro`（OpenAI 模式可填 `gpt-4o` / `deepseek-chat` 等） |
 | `LLM_BASE_URL` | 否 | 仅 OpenAI 兼容中转站需填写（默认 `https://api.openai.com/v1`） |
-| `QQMAIL_EMAIL` | 否 | 发件 QQ 邮箱（不填则仅自动归档到你仓库的 `outputs/`） |
+| `QQMAIL_EMAIL` | 否 | 发件 QQ 邮箱（发送时必填） |
 | `QQMAIL_AUTH_CODE` | 否 | QQ 邮箱 16 位 SMTP 授权码 |
-| `QQMAIL_TO` | 否 | 收件邮箱（默认同 `QQMAIL_EMAIL`） |
+| `QQMAIL_TO` | 否 | 直接收件邮箱，云端投递需配置直接收件人或密送名单 |
+| `QQMAIL_BCC` | 否 | 私密密送订阅名单，切勿写入仓库 |
 
-3. 进入 **Actions → SignalBrief Daily Cloud Briefing → Run workflow** 即可立即试跑；之后每天北京时间 **09:00** 计划启动，GitHub 排队和采集处理可能造成延迟。
+3. 进入 **Actions → SignalBrief Daily Cloud Briefing → Run workflow**，保留默认的 `check_only` 勾选可检查实际可投递人数和信源，不归档或发信。
 
-主刊采集 50 个公开源。独立的《全球智库观察》按 config/think_tanks.json 检查 27 家机构，优先使用官网 RSS，部分来源使用标注的 Google News 域名索引补充。无模型密钥时归档链接摘录。有邮件配置时分两封发送。手动运行勾选 check_only 仅检查采集。Actions 摘要逐源列出更新、无条目和未核实状态。未核实或整版无稿会在处理可用内容后标记失败。
+**当前双刊流程见 [运行与交接说明](OPERATIONS.md)**。编辑任务在北京时间 09:40 启动，检查 50 个公开源、25 个免登录公众号和独立的 27 家智库。两刊成稿提交后触发投递，最早 10:00 发送，另有 10:00 定时检查。GitHub 排队可能造成延迟。未配置云端模型时需要编辑端提交合格成稿，系统不会将链接清单发作正式简报。Fork 不会复制本地编辑任务、Drive 连接或密送名单。
+
 
 ---
 
@@ -128,7 +130,11 @@ bash ./install.sh
 - **出海创业、SaaS 与全球商业化（10 个）**：白鲸出海、Product Hunt、Stripe Blog、a16z、Lenny's Newsletter、Y Combinator Blog、SaaStr、Rest of World、Tech in Asia、Not Boring
 - **深度长文与精选播客（10 个）**：Stratechery、Import AI、One Useful Thing、MIT Technology Review、The Economist Finance、阮一峰科技周刊、**晚点LatePost**、**晚点聊 LateTalk**、**知识分子**、硅谷101
 
-### 第二层（可选）：私有微信公众号订阅自动合并（wechat-download-api / 任意本地 RSS 引擎）
+### 第二层（默认启用）
+
+[免登录公众号配置](config/rss_sources.wechat.json) 从 49 个关注账号中选取 25 个已核验的公开 RSS。每次校验文章所属账号、发布时间和原文链接。共享快照只在全批通过且有新增文章时更新。
+
+### 扩展（可选）：私有微信公众号订阅自动合并（wechat-download-api / 任意本地 RSS 引擎）
 
 纯微信生态内的精品公众号（无官方公开 RSS，且电脑版微信 4.x 不会把订阅号写入本地数据库）可通过零第三方中转的开源项目 [wechat-download-api](https://github.com/tmwgsicp/wechat-download-api)（直连微信公众平台）或任意本地 RSS 聚合服务转成标准全文 RSS 2.0 源并自动合并进 SignalBrief：
 
@@ -143,7 +149,7 @@ bash ./install.sh
 - **财经、商业与创投（11 个）**：财联社、21世纪经济报道、投中网、中国基金报、Z Finance、巫师财经、巨潮WAVE、棱镜、东不压桥研究院、龙头递进、多鲸
 - **时政、深度媒体与思想观察（19 个）**：新华社、求是网、国家安全部、半月谈、政知见、环球时报、观察者网、南风窗、文化纵横、中国日报双语新闻、后沙月光、明叔杂谈、底线思维、情报分析师、KnowYourself、elsewhere别处发生、满分激光枪、潜云思绪、叫小宋 别叫总
 
-> **信得过我的朋友可免配置**：不想自己装公众号引擎的，直接把邮箱发给我，每天上午 10:00 同步直推完整版（50 公开源 + 49 个精选公众号）到你邮箱。
+> **信得过我的朋友可免配置**：不想自己装公众号引擎的，直接把邮箱发给我，每天上午 10:00 同步直推完整版（50 公开源 + 25 个免登录公众号）到你邮箱。
 
 > **如何同步后续新增的优质源？**  
 > 在仓库目录运行 `git pull`，再重新运行一次 `install.ps1` / `install.sh` 即可无痛更新（不会覆盖你的邮箱配置和本地 `rss_sources.local.json`）。
@@ -164,6 +170,7 @@ SignalBrief/
 ├── install.ps1 / install.sh         # Windows / macOS / Linux 全生态一键安装器
 ├── config/
 │   ├── rss_sources.json               # 50 个实测直连可靠深度信息源
+│   ├── rss_sources.wechat.json        # 25 个免登录公众号
 │   ├── rss_sources.local.example.json # 本地私有源 / 微信公众号合并模板
 │   ├── wechat_accounts.txt            # 49 个精选纯微信公众号纯名称清单（可复制批量导入）
 │   ├── qqmail_config.example.json     # QQ 邮箱配置模板
@@ -176,6 +183,6 @@ SignalBrief/
 │   ├── weflow_ensure.py             # 可选 Windows 本机微信扩展自愈模块
 │   └── doctor.py                    # 一键体检工具
 ├── .github/workflows/
-│   └── daily-briefing.yml           # GitHub Actions 云端 09:00 定时工作流
+│   └── daily-briefing.yml           # GitHub Actions 云端 10:00 定时工作流
 └── outputs/                         # 公开脱敏简报样本归档
 ```
