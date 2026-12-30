@@ -1,0 +1,179 @@
+{
+  "feeds": [
+    {
+      "name": "公众号·机器之心",
+      "category": "wechat_mp",
+      "url": "https://wechat2rss.bestblogs.dev/feed/8d97af31b0de9e48da74558af128a4673d78c9a3.xml",
+      "maxItems": 10,
+      "wechatBiz": "MzA3MzI4MjgzMw=="
+    },
+    {
+      "name": "公众号·财联社",
+      "category": "wechat_mp",
+      "url": "https://wechat2rss.bestblogs.dev/feed/8e9c7dfaf07013f4da379dd0f87c3a298f2ed501.xml",
+      "maxItems": 10,
+      "wechatBiz": "Mzg5MzEyNzEwNQ=="
+    },
+    {
+      "name": "公众号·21世纪经济报道",
+      "category": "wechat_mp",
+      "url": "https://wechat2rss.bestblogs.dev/feed/c6a39cae0e7e0979ed9f2eece16695c5f664f147.xml",
+      "maxItems": 10,
+      "wechatBiz": "MjI3Njc0NTk4MQ=="
+    },
+    {
+      "name": "公众号·Founder Park",
+      "category": "wechat_mp",
+      "url": "https://wechat2rss.bestblogs.dev/feed/f940695505f2be1399d23cc98182297cadf6f90d.xml",
+      "maxItems": 10,
+      "wechatBiz": "MzY5ODQwMTkxNA=="
+    },
+    {
+      "name": "公众号·十字路口Crossing",
+      "category": "wechat_mp",
+      "url": "https://wechat2rss.bestblogs.dev/feed/20492a5f2d3637c178c01ab0bab7ed86a4a0995b.xml",
+      "maxItems": 10,
+      "wechatBiz": "MzAxMDMxOTI2NA=="
+    },
+    {
+      "name": "公众号·数字生命卡兹克",
+      "category": "wechat_mp",
+      "url": "https://wechat2rss.bestblogs.dev/feed/ff621c3e98d6ae6fceb3397e57441ffc6ea3c17f.xml",
+      "maxItems": 10,
+      "wechatBiz": "MzIyMzA5NjEyMA=="
+    },
+    {
+      "name": "公众号·赛博禅心",
+      "category": "wechat_mp",
+      "url": "https://wechat2rss.bestblogs.dev/feed/752c31ca0446b837339463fc5440539e20267d2f.xml",
+      "maxItems": 10,
+      "wechatBiz": "MzkzNDQxOTU2MQ=="
+    },
+    {
+      "name": "公众号·刘小排r",
+      "category": "wechat_mp",
+      "url": "https://wechat2rss.bestblogs.dev/feed/484d4199ae6c0b72ea01e7e0597a1f74933dfb62.xml",
+      "maxItems": 10,
+      "wechatBiz": "MzI1MTUxNzgxMA=="
+    },
+    {
+      "name": "公众号·葬AI",
+      "category": "wechat_mp",
+      "url": "https://wechat2rss.bestblogs.dev/feed/1246d10fc107e600ae8897ec3dcb9be31cda79d7.xml",
+      "maxItems": 10,
+      "wechatBiz": "Mzk4ODYxNDE2OQ=="
+    },
+    {
+      "name": "公众号·红杉汇",
+      "category": "wechat_mp",
+      "url": "https://wechat2rss.bestblogs.dev/feed/fb9c7a3ba3666dc1b0956b0dac916cd5c56ecf9f.xml",
+      "maxItems": 10,
+      "wechatBiz": "MzAwODE5NDg3NQ=="
+    },
+    {
+      "name": "公众号·腾讯研究院",
+      "category": "wechat_mp",
+      "url": "https://wechat2rss.bestblogs.dev/feed/6152301e0978bffb0a8284cab339262b9764dcfb.xml",
+      "maxItems": 10,
+      "wechatBiz": "MjM5OTE0ODA2MQ=="
+    },
+    {
+      "name": "公众号·Datawhale",
+      "category": "wechat_mp",
+      "url": "https://wechat2rss.xlab.app/feed/4d620d988cb21cfeefd2263207221f0dc70df9ff.xml",
+      "maxItems": 20,
+      "wechatBiz": "MzIyNjM2MzQyNg=="
+    },
+    {
+      "name": "公众号·半导体行业观察",
+      "category": "wechat_mp",
+      "url": "https://wechat2rss.bestblogs.dev/feed/39f625822b35f7573a7e70d3b27a735a3c0d24a4.xml",
+      "maxItems": 10,
+      "wechatBiz": "Mzg2NDgzNTQ4MA=="
+    },
+    {
+      "name": "公众号·硅谷101",
+      "category": "wechat_mp",
+      "url": "https://wechat2rss.bestblogs.dev/feed/8f8fe34034f6123b168ed7847c51d50ff47cd7ee.xml",
+      "maxItems": 10,
+      "wechatBiz": "MzA4NjUwNTI0OA=="
+    },
+    {
+      "name": "公众号·逛逛GitHub",
+      "category": "wechat_mp",
+      "url": "https://wechat2rss.bestblogs.dev/feed/38be32e5376d852c13d3383e4d7a757fd9a55ff6.xml",
+      "maxItems": 10,
+      "wechatBiz": "MzUxNjg4NDEzNA=="
+    },
+    {
+      "name": "公众号·缸中之脑cybernetics",
+      "category": "wechat_mp",
+      "url": "https://wechat2rss.bestblogs.dev/feed/32722bef79b456a659299b6fd64be7a8534c3796.xml",
+      "maxItems": 10,
+      "wechatBiz": "MzA5NTQ0MjQ2NQ=="
+    },
+    {
+      "name": "公众号·棱镜",
+      "category": "wechat_mp",
+      "url": "https://wechat2rss.bestblogs.dev/feed/ebf208faff5c5ad865ab5e5a30548633f3b51da7.xml",
+      "maxItems": 10,
+      "wechatBiz": "MzA3MTY0MTQzNg=="
+    },
+    {
+      "name": "公众号·新华社",
+      "category": "wechat_mp",
+      "url": "https://wechat2rss.bestblogs.dev/feed/6671f30c6010d2efdd1338836e6063748b5f1e0e.xml",
+      "maxItems": 10,
+      "wechatBiz": "MzA4NDI3NjcyNA=="
+    },
+    {
+      "name": "公众号·半月谈",
+      "category": "wechat_mp",
+      "url": "https://wechat2rss.bestblogs.dev/feed/bdc990934c9cc6339857f74131ef82bd32434f31.xml",
+      "maxItems": 10,
+      "wechatBiz": "MjM5OTU4Nzc0Mg=="
+    },
+    {
+      "name": "公众号·环球时报",
+      "category": "wechat_mp",
+      "url": "https://wechat2rss.bestblogs.dev/feed/9a99611016a68f3d04407bbbd5f6ace3d00fda11.xml",
+      "maxItems": 10,
+      "wechatBiz": "MjM5MDk1NzQzMQ=="
+    },
+    {
+      "name": "公众号·观察者网",
+      "category": "wechat_mp",
+      "url": "https://wechat2rss.bestblogs.dev/feed/1d891d631b524c815e99f7da29f780c796f757f5.xml",
+      "maxItems": 10,
+      "wechatBiz": "MjM5MjA4MjA4MA=="
+    },
+    {
+      "name": "公众号·南风窗",
+      "category": "wechat_mp",
+      "url": "https://wechat2rss.bestblogs.dev/feed/ae718c0cb66cf853eb83a435dc99341942948878.xml",
+      "maxItems": 10,
+      "wechatBiz": "Mzg2Nzc0MDM3Nw=="
+    },
+    {
+      "name": "公众号·情报分析师",
+      "category": "wechat_mp",
+      "url": "https://wechat2rss.xlab.app/feed/f50063f977eea0ce26836189fb7c3034f7e3d4f8.xml",
+      "maxItems": 20,
+      "wechatBiz": "MzA3Mjc1MTkwOA=="
+    },
+    {
+      "name": "公众号·KnowYourself",
+      "category": "wechat_mp",
+      "url": "https://wechat2rss.bestblogs.dev/feed/bacffc35c016c560bb0bb4964dd817716ce87ce0.xml",
+      "maxItems": 10,
+      "wechatBiz": "MzA4NjcyMDU1NQ=="
+    },
+    {
+      "name": "公众号·elsewhere别处发生",
+      "category": "wechat_mp",
+      "url": "https://wechat2rss.bestblogs.dev/feed/6ef6642246e0614f6db52b06b5443f2c782d4ab2.xml",
+      "maxItems": 10,
+      "wechatBiz": "MzYzNTA3NTgwNQ=="
+    }
+  ]
+}

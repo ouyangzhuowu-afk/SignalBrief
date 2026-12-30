@@ -10,6 +10,7 @@ from urllib.parse import urlencode, urljoin, urlsplit
 from urllib.request import urlopen
 
 import fetch_briefing as fb
+import wechat_public
 
 
 class FeedLinks(HTMLParser):
@@ -86,20 +87,37 @@ def run(edition, sources, hours, date, output):
     now = datetime.now(timezone(timedelta(hours=8)))
     cutoff = now - timedelta(hours=hours)
     feeds, errors, coverage = [], [], []
+    configured = len(sources)
+    if edition == "daily":
+        feeds, errors, channels = wechat_public.briefing(now, hours)
+        configured += len(channels)
+        counts = {f["name"]: f["count"] for f in feeds}
+        failed = {e["source"] for e in errors}
+        for channel in channels:
+            name = channel["name"]
+            status = "未核实" if name in failed else ("直连" if name in counts else "窗口内无条目")
+            coverage.append(f'- {name} · {status} · {counts.get(name, 0)} 篇')
+        print(f'WeChat RSS verified {len(channels)-len(failed)}/{len(channels)}, '
+              f'active {len(feeds)}, articles {sum(counts.values())}')
     with ThreadPoolExecutor(max_workers=8) as pool:
         results = pool.map(lambda cfg: collect(cfg, cutoff), sources)
         for cfg, (items, status, error) in zip(sources, results):
+            items = fb.through(items, now)
+            if not items and not error:
+                status = "窗口内无条目"
             feeds.extend(items)
             if error:
                 errors.append(error)
                 print(cfg["name"], error["error"])
             coverage.append(f'- {cfg["name"]} · {status} · {sum(f["count"] for f in items)} 篇')
     total = sum(f["count"] for f in feeds)
-    raw = dict(fetchedAt=now.isoformat(), windowHours=hours, rssConfiguredFeeds=len(sources),
+    raw = dict(fetchedAt=now.isoformat(), windowHours=hours, rssConfiguredFeeds=configured,
                rssActiveFeeds=len(feeds), rssTotalArticles=total, rssFeeds=feeds, rssErrors=errors)
+    if edition == "daily":
+        raw["wechatVerified"] = [c["name"] for c in channels if c["name"] not in failed]
     (output / f"{edition}.json").write_text(json.dumps(raw, ensure_ascii=False))
     title = "全球智库观察" if edition == "think" else "每日信号简报"
-    stats = f"过去 {hours:g} 小时，{len(sources)} 个来源，{len(feeds)} 个有更新，{total} 篇，{len(errors)} 个未核实"
+    stats = f"过去 {hours:g} 小时，{configured} 个来源，{len(feeds)} 个有更新，{total} 篇，{len(errors)} 个未核实"
     missing = "、".join(error["source"] for error in errors)
     fallback = "、".join(feed["name"] for feed in feeds if "Google News" in feed["name"])
     level = "warning" if errors or not total else "notice"

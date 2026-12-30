@@ -16,3 +16,8 @@ __pycache__/
 *.pyc
 .DS_Store
 Thumbs.db
+
+# Private handoff files
+wechat-latest.json
+wechat-latest.partial
+wechat-candidate-*.json

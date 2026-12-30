@@ -38,10 +38,13 @@ function Install-SelfContainedSkill([string]$DestDir) {
 
     Copy-Item (Join-Path $RepoRoot "skills\signal-brief\SKILL.md") (Join-Path $DestDir "SKILL.md") -Force
     Copy-Item (Join-Path $RepoRoot "scripts\fetch_briefing.py") (Join-Path $ScriptsDir "fetch_briefing.py") -Force
+    Copy-Item (Join-Path $RepoRoot "scripts\brief_exchange.py") (Join-Path $ScriptsDir "brief_exchange.py") -Force
+    Copy-Item (Join-Path $RepoRoot "scripts\wechat_public.py") (Join-Path $ScriptsDir "wechat_public.py") -Force
     Copy-Item (Join-Path $RepoRoot "scripts\weflow_ensure.py") (Join-Path $ScriptsDir "weflow_ensure.py") -Force
     Copy-Item (Join-Path $RepoRoot "scripts\push_email.py") (Join-Path $ScriptsDir "push_email.py") -Force
     Copy-Item (Join-Path $RepoRoot "scripts\doctor.py") (Join-Path $ScriptsDir "doctor.py") -Force
     Copy-Item (Join-Path $RepoRoot "config\rss_sources.json") (Join-Path $ConfigDir "rss_sources.json") -Force
+    Copy-Item (Join-Path $RepoRoot "config\rss_sources.wechat.json") (Join-Path $ConfigDir "rss_sources.wechat.json") -Force
 }
 
 New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
@@ -87,10 +90,13 @@ if ($Target -eq "antigravity" -or ($Target -eq "all" -and $HasGemini)) {
     New-Item -ItemType Directory -Force -Path $SidecarDir | Out-Null
 
     Copy-Item (Join-Path $RepoRoot "scripts\fetch_briefing.py") (Join-Path $SidecarDir "fetch_briefing.py") -Force
+    Copy-Item (Join-Path $RepoRoot "scripts\brief_exchange.py") (Join-Path $SidecarDir "brief_exchange.py") -Force
+    Copy-Item (Join-Path $RepoRoot "scripts\wechat_public.py") (Join-Path $SidecarDir "wechat_public.py") -Force
     Copy-Item (Join-Path $RepoRoot "scripts\weflow_ensure.py") (Join-Path $SidecarDir "weflow_ensure.py") -Force
     Copy-Item (Join-Path $RepoRoot "scripts\push_email.py") (Join-Path $SidecarDir "push_email.py") -Force
     Copy-Item (Join-Path $RepoRoot "scripts\doctor.py") (Join-Path $SidecarDir "doctor.py") -Force
     Copy-Item (Join-Path $RepoRoot "config\rss_sources.json") (Join-Path $SidecarDir "rss_sources.json") -Force
+    Copy-Item (Join-Path $RepoRoot "config\rss_sources.wechat.json") (Join-Path $SidecarDir "rss_sources.wechat.json") -Force
 
     $SidecarTemplate = Get-Content (Join-Path $RepoRoot "config\sidecar.example.json") -Raw -Encoding UTF8
     $SidecarRendered = $SidecarTemplate.Replace("<YOUR_USERNAME>", $env:USERNAME).Replace(" <FETCH_FLAGS>", $(if ($FetchFlags) { " $FetchFlags" } else { "" }))

@@ -63,6 +63,21 @@ jobs:
           fi
           echo "send=true" >> "$GITHUB_OUTPUT"
 
+      - name: Count eligible recipients without sending
+        if: inputs.check_only && github.ref == 'refs/heads/main'
+        env:
+          QQMAIL_TO: ${{ secrets.QQMAIL_TO }}
+          QQMAIL_BCC: ${{ secrets.QQMAIL_BCC }}
+        run: |
+          python - <<'PY'
+          import os
+          from scripts.push_email import _mail_config
+          to, bcc = os.environ['QQMAIL_TO'], os.environ['QQMAIL_BCC']
+          for edition in ('daily', 'think'):
+              cfg = _mail_config('check@example.invalid', 'unused', to, bcc, edition=edition)
+              print(edition, 'eligible:', len(cfg['recipients']) if (to or bcc) else 0)
+          PY
+
       - name: Collect both editions for source checks or API fallback
         if: steps.gate.outputs.collect == 'true'
         env:

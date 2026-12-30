@@ -362,7 +362,7 @@ def main() -> int:
 
     msg = MIMEMultipart("alternative")
     msg["From"] = cfg["email"]
-    msg["To"] = cfg["to_email"]
+    msg["To"] = cfg["to_email"] if len(recipients) == 1 else "undisclosed-recipients:;"
     msg["Subject"] = Header(args.title, "utf-8")
     msg.attach(MIMEText(md_content, "plain", "utf-8"))
     msg.attach(MIMEText(md_to_html(md_content), "html", "utf-8"))

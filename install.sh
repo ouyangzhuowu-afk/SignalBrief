@@ -18,9 +18,12 @@ install_skill() {
   mkdir -p "$dest/scripts" "$dest/config"
   cp "$REPO_ROOT/skills/signal-brief/SKILL.md" "$dest/SKILL.md"
   cp "$REPO_ROOT/scripts/fetch_briefing.py" "$dest/scripts/fetch_briefing.py"
+  cp "$REPO_ROOT/scripts/brief_exchange.py" "$dest/scripts/brief_exchange.py"
+  cp "$REPO_ROOT/scripts/wechat_public.py" "$dest/scripts/wechat_public.py"
   cp "$REPO_ROOT/scripts/push_email.py" "$dest/scripts/push_email.py"
   cp "$REPO_ROOT/scripts/doctor.py" "$dest/scripts/doctor.py"
   cp "$REPO_ROOT/config/rss_sources.json" "$dest/config/rss_sources.json"
+  cp "$REPO_ROOT/config/rss_sources.wechat.json" "$dest/config/rss_sources.wechat.json"
 }
 
 if [[ "$TARGET" == "all" || "$TARGET" == "codex" || "$TARGET" == "antigravity" ]]; then

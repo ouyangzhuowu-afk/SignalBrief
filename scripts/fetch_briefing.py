@@ -725,6 +725,16 @@ def _load_feed_configs(path: str, local_path: str | None = None) -> list[dict]:
     return feeds
 
 
+def through(feeds, end):
+    """Drop items scheduled after the collection time, including index results."""
+    result = []
+    for feed in feeds:
+        items = [a for a in feed["articles"] if datetime.fromisoformat(a["publishedAt"]) <= end]
+        if items:
+            result.append(dict(feed, articles=items, count=len(items)))
+    return result
+
+
 def fetch_rss_feeds(
     hours: float, config_path: str | None = None, local_config_path: str | None = None
 ) -> tuple[list[dict], list[dict], int]:
@@ -733,7 +743,8 @@ def fetch_rss_feeds(
     if not feeds:
         return [], [], 0
 
-    cutoff_utc = datetime.now(timezone.utc) - timedelta(hours=hours)
+    as_of = datetime.now(timezone.utc)
+    cutoff_utc = as_of - timedelta(hours=hours)
     results = []
     rss_errors = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=10) as pool:
@@ -744,9 +755,22 @@ def fetch_rss_feeds(
                 results.extend(res_list)
             if err is not None:
                 rss_errors.append(err)
+    results = through(results, as_of)
     # Preserve config order (grouped local WeChat feeds keep alphabetical order after public feeds)
     order = {cfg.get("name"): i for i, cfg in enumerate(feeds)}
     results.sort(key=lambda x: (order.get(x["name"], 999), x["name"]))
+    if os.path.realpath(path) == os.path.realpath(RSS_CONFIG_PATH):
+        import wechat_public
+        import brief_exchange
+        groups, problems, channels = wechat_public.briefing(as_of, hours)
+        seen = wechat_public.links(groups)
+        for feed in results:
+            if feed["category"] == "wechat_mp":
+                items = [a for a in feed["articles"]
+                         if brief_exchange.clean_url(a.get("link", "")) not in seen]
+                feed.update(articles=items, count=len(items))
+        results = groups + [f for f in results if f["count"]]
+        return results, rss_errors + problems, len(feeds) + len(channels)
     return results, rss_errors, len(feeds)
 
 
