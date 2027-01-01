@@ -435,6 +435,34 @@ def catalog_entries(domain, base, html):
     return urls, embedded
 
 
+def wilson_leads(cutoff):
+    """Read dated article cards directly. A missing/invalid catalog must not imply a quiet week."""
+    domain = "wilsoncenter.org"
+    base, html = fetch("https://www.wilsoncenter.org/insight-analysis", domain, catalog=True)
+    found = {}
+    for block in re.findall(r"<article\b[^>]*>(.*?)</article>", html, re.I | re.S):
+        heading = re.search(r"<h2\b[^>]*>(.*?)</h2>", block, re.I | re.S)
+        if not heading:
+            continue
+        links = Links(base, domain)
+        links.feed(heading[1])
+        if not links.urls:
+            continue
+        date = re.search(r"""<time\b[^>]*\bdatetime=["']([^"']+)""", block, re.I)
+        title = " ".join(unescape(re.sub(r"<[^>]*>", "", heading[1])).split())
+        if not (date and title):
+            raise ValueError("undated Wilson catalog card")
+        stamp = datetime.fromisoformat(date[1].replace("Z", "+00:00"))
+        if not stamp.tzinfo:
+            raise ValueError("ambiguous Wilson timestamp")
+        url = links.urls[0]
+        found[url] = dict(link=url, title=title, summary="", publishedAt=stamp.isoformat(),
+                          publishedAtUnixMs=int(stamp.timestamp() * 1000))
+    if not found:
+        raise ValueError("no dated Wilson articles")
+    return [d for d in found.values() if d["publishedAtUnixMs"] >= cutoff.timestamp()*1000]
+
+
 def interleave(groups):
     queue = {}
     for index in range(max(map(len, groups), default=0)):

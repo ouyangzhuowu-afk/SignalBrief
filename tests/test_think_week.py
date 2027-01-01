@@ -15,6 +15,19 @@ BODY = "".join(f"<p>Section {i} " + "Representative survey observations. " * 14 
 
 
 class WeekTests(unittest.TestCase):
+    def test_catalog_does_not_confuse_a_quiet_week_with_a_blocked_page(self):
+        page = """<article><h2><a href="/video/recording">Video</a></h2></article>
+        <article><h2><a href="/article/disputed-islands">Islands &amp; policy</a></h2>
+        <time datetime="2026-11-19T14:00:00-05:00"></time></article>"""
+        base = "https://www.wilsoncenter.org/insight-analysis"
+        with patch.object(r, "fetch", return_value=(base, page)) as get:
+            self.assertEqual(r.wilson_leads(END - r.timedelta(days=7)), [])
+            leads = r.wilson_leads(END - r.timedelta(days=80))
+            self.assertEqual([d["title"] for d in leads], ["Islands & policy"])
+            get.return_value = (base, "<h1>Browser verification</h1>")
+            with self.assertRaisesRegex(ValueError, "no dated"):
+                r.wilson_leads(END)
+
     def test_instant_and_partial_day(self):
         for stamp, expected in [
             ("2026-12-25T01:40Z", "current"), ("2026-12-25T01:39:59Z", "background"),

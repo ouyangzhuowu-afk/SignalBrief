@@ -42,6 +42,12 @@ def collect(source, cutoff):
     cfg = source.copy()
     domain = cfg.get("domain")
     try:
+        if domain == "wilsoncenter.org":
+            articles = think_research.wilson_leads(cutoff)
+            if not articles:
+                return [], "官网目录窗口内无条目", None
+            return [dict(name=cfg["name"], category=cfg["category"], count=len(articles),
+                         articles=articles)], "官网目录", None
         if domain:
             cfg["url"] = cfg.get("feed") or official_feed(domain)
         feeds, error = fb._fetch_single_source(cfg, cutoff)
