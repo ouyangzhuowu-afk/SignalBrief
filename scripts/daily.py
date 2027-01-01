@@ -120,6 +120,10 @@ def run(edition, sources, hours, date, output):
         think_research.enrich(raw, sources)
         detail = think_research.summary(raw)
         print("::notice::" + detail)
+        absent = [s["name"] for s in raw["deepResearch"]["coverage"]
+                  if not (s["bodies"] or s["archive"] or s["repository"])]
+        if absent:
+            print("::warning::所有渠道均未取得正文 " + "、".join(absent))
         if os.getenv("SIGNALBRIEF_SOURCE_AUDIT") == "1":
             think_research.audit(raw["deepResearch"])
     (output / f"{edition}.json").write_text(json.dumps(raw, ensure_ascii=False))

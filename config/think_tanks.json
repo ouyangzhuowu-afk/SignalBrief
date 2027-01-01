@@ -81,7 +81,31 @@
     "domain": "aei.org",
     "catalogs": [
       "/research-products/reports/",
-      "/feed/"
+      "/feed/",
+      "https://www.criticalthreats.org/"
+    ],
+    "reports": [
+      {
+        "link": "https://www.aei.org/wp-content/uploads/2026/12/How-Congress-Lost-Part-X-Poor-in-Purpose-and-Barren-in-Results.pdf",
+        "title": "How Congress Lost, Part X: “Poor in Purpose and Barren in Results”",
+        "author": "Jay Cost",
+        "publishedAt": "2026-12-21",
+        "catalog": "https://www.aei.org/research-products/report/how-congress-lost-part-x-poor-in-purpose-and-barren-in-results/"
+      },
+      {
+        "link": "https://www.aei.org/wp-content/uploads/2026/12/OP-Primer-on-PIFs-Paul-Kupiec.pdf",
+        "title": "A Primer on Private Investment Funds for Everyday Investors",
+        "author": "Paul H. Kupiec",
+        "publishedAt": "2026-11-30",
+        "catalog": "https://www.aei.org/research-products/report/a-primer-on-private-investment-funds-for-everyday-investors/"
+      },
+      {
+        "link": "https://www.aei.org/wp-content/uploads/2026/12/IMO-net-zero-Zycher-Dec-2026-1.pdf",
+        "title": "Global and U.S. Benefit/Cost Parameters of the UN International Maritime Organization Net Zero Framework",
+        "author": "Benjamin Zycher",
+        "publishedAt": "2026-12-11",
+        "catalog": "https://www.aei.org/research-products/report/global-and-u-s-benefit-cost-parameters-of-the-un-international-maritime-organization-net-zero-framework/"
+      }
     ]
   },
   {
@@ -201,6 +225,29 @@
     "domain": "bruegel.org",
     "catalogs": [
       "/publications"
+    ],
+    "reports": [
+      {
+        "link": "https://www.bruegel.org/sites/default/files/2026-12/PB%2026%202026_0.pdf",
+        "title": "A bigger budget is not enough: how to make European Union innovation funding deliver",
+        "author": "Zsolt Darvas Bo Sangers Reinhilde Veugelers",
+        "publishedAt": "2026-12-17",
+        "catalog": "https://www.bruegel.org/policy-brief/bigger-budget-not-enough-how-make-european-union-innovation-funding-deliver"
+      },
+      {
+        "link": "https://www.bruegel.org/sites/default/files/2026-12/WP%2037%202026_1.pdf",
+        "title": "India in the eye of the storm: how to read the rupee’s weakness",
+        "author": "Alicia García-Herrero Rajeswari Sengupta",
+        "publishedAt": "2026-12-21",
+        "catalog": "https://www.bruegel.org/working-paper/india-eye-storm-how-read-rupees-weakness"
+      },
+      {
+        "link": "https://www.bruegel.org/sites/default/files/2026-12/PB%2025%202026.pdf",
+        "title": "Removing the roadblocks from Europe’s electric avenue",
+        "author": "Alexander Roth Jono Henderson Thomas Mramor Simone Tagliapietra Georg Zachmann",
+        "publishedAt": "2026-12-16",
+        "catalog": "https://www.bruegel.org/policy-brief/removing-roadblocks-europes-electric-avenue"
+      }
     ]
   },
   {

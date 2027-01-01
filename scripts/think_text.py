@@ -146,6 +146,7 @@ class _Reader(HTMLParser):
                   and not re.search("modif|updat|revis", label)):
                 role = "time"
             elif ("expert-author lower" in label or "byline" in label or "author-info" in label
+                  or "analysis-by-line" in label
                   or "author-display" in label or "author-link" in label or "ywxqzz" in label
                   or "article-author" in label
                   or attrs.get("rel") == "author" or attrs.get("itemprop") == "author"
@@ -303,6 +304,14 @@ def extract(html: str, url: str) -> dict:
             link = "https://" + link
         reader._pdf(link)
     body = reader.prose()
+    if host == "criticalthreats.org":
+        match = re.search(r"([A-Za-z]+ \d{1,2}, 20\d\d)$", title)
+        if match and "Critical Threats Project" in body[:1000] and "American Enterprise Institute" in body[:1000]:
+            published = _date(match[1])
+            body = "\n".join(line for line in body.splitlines() if not re.match(
+                r"^(?:\d+ (?:hours?|days?|minutes?) ago$|https?://)", line))
+        else:
+            return {}
     if not author and "/xueshuchengguo/" in path:
         match = re.match(r"^([\u4e00-\u9fff]{2,5})（[^\n（）]{2,30}）\n", body)
         if match:

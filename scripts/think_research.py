@@ -70,10 +70,12 @@ LOOKBACK_DAYS = 14
 ARCHIVE_DAYS = 90
 MAX_PAGES = 18
 DIRECT_PDF = {"cgdev.org": "/sites/default/files/", "heritage.org": "/sites/default/files/",
+              "bruegel.org": "/sites/default/files/",
               "cato.org": "/sites/cato.org/files/", "iiss.org": "/globalassets/",
               "ifri.org": "/sites/default/files/", "dgap.org": "/system/files/article_pdfs/",
               "chathamhouse.org": "/sites/default/files/", "aei.org": "/wp-content/uploads/"}
 PROJECTS = {
+    "aei.org": ("www.criticalthreats.org", r"/analysis/[\w-]{15,}", "Critical Threats Project"),
     "cato.org": ("humanprogress.org", r"/[a-z0-9-]{15,}/", "Human Progress"),
     "ifri.org": ("politique-etrangere.com", r"/20\d\d/\d\d/\d\d/[\w%-]+/", "Politique étrangère"),
 }
@@ -408,11 +410,16 @@ def collect_domain(cfg, leads, now, hours):
         stats["gaps"][reason] = stats["gaps"].get(reason, 0) + 1
 
     def add(item):
-        if not any(a["link"] == item["link"] or a["title"].casefold() == item["title"].casefold()
-                   or item.get("pdf") and item["pdf"] == a.get("pdf") for a in items):
-            items.append(dict(item, institution=cfg["name"]))
-            if item.get("pdfGap"):
-                gap(ValueError("PDF unavailable - HTML retained"))
+        for a in items:
+            if (a["link"] == item["link"] or a["title"].casefold() == item["title"].casefold()
+                    or item.get("pdf") and item["pdf"] == a.get("pdf")):
+                if (item["via"] == "report" and a["bodyType"] == "html"
+                        and a["publishedAt"][:10] == item["publishedAt"][:10]):
+                    a.update(text=item["text"], bodyType="pdf", pdf=item["pdf"], kind="research")
+                return
+        items.append(dict(item, institution=cfg["name"]))
+        if item.get("pdfGap"):
+            gap(ValueError("PDF unavailable - HTML retained"))
 
     home = cfg.get("home") or PAGES.get(domain, f"https://www.{domain}/")
     groups, embedded = [], {}
@@ -433,13 +440,12 @@ def collect_domain(cfg, leads, now, hours):
                 break
     pages = interleave(groups)
     stats["discovered"] = len(pages)
-    denied = 0
+    denied = {}
     for url, (origin, title) in candidates(domain, leads, pages):
         if limited or time.monotonic() > deadline:
             break
         body = embedded.get(url)
-        if not body and denied >= 2 and not (
-                domain in PROJECTS and urlsplit(url).hostname == PROJECTS[domain][0]):
+        if not body and denied.get(urlsplit(url).hostname, 0) >= 2:
             continue
         stats["tried"] += 1
         try:
@@ -451,7 +457,8 @@ def collect_domain(cfg, leads, now, hours):
             if code == 429:
                 limited = True
             elif code == 403:
-                denied += 1
+                host = urlsplit(url).hostname
+                denied[host] = denied.get(host, 0) + 1
         if not body:
             time.sleep(.25)
 
@@ -465,7 +472,7 @@ def collect_domain(cfg, leads, now, hours):
             reports.extend(think_repec.discover())
         except Exception as exc:
             gap(exc)
-    seen = set()
+    seen = {a["pdf"] for a in items if a.get("pdf")}
     for report in reports:
         if limited or time.monotonic() > deadline:
             break
@@ -486,18 +493,18 @@ def collect_domain(cfg, leads, now, hours):
                 add(deposited_report(domain, record, now))
             except Exception as exc:
                 gap(exc)
-    if domain == "dgap.org" and not items:
+    if domain in ("dgap.org", "aei.org", "bruegel.org") and not any(
+            doc["bodyType"] == "pdf" and doc["kind"] == "research" for doc in items):
         try:
-            if __package__:
-                from . import think_ssoar
-            else:
-                import think_ssoar
-            stored, errors = think_ssoar.collect(now, pdf_text)
+            from importlib import import_module
+            source = {"dgap.org": "ssoar", "aei.org": "eric", "bruegel.org": "econstor"}[domain]
+            archive = import_module((".think_" if __package__ else "think_") + source, __package__)
+            stored, errors = archive.collect(now, pdf_text)
             for reason, count in errors.items():
                 stats["gaps"][reason] = stats["gaps"].get(reason, 0) + count
             for doc in stored:
                 if strong_body(doc["text"]):
-                    add(dict(doc, domain=domain, updatedAt="", via="ssoar", bodyType="pdf",
+                    add(dict(doc, domain=domain, updatedAt="", via=source, bodyType="pdf",
                              kind="research", window="repository"))
         except Exception as exc:
             gap(exc)
