@@ -43,7 +43,7 @@ def collect(source, cutoff):
     domain = cfg.get("domain")
     try:
         if domain:
-            cfg["url"] = official_feed(domain)
+            cfg["url"] = cfg.get("feed") or official_feed(domain)
         feeds, error = fb._fetch_single_source(cfg, cutoff)
         if not error:
             return feeds, "直连" if feeds else "窗口内无条目", None
@@ -85,6 +85,8 @@ def collect(source, cutoff):
 
 
 def run(edition, sources, hours, date, output):
+    if edition == "think":
+        hours = think_research.WEEK_HOURS
     now = datetime.now(timezone(timedelta(hours=8)))
     cutoff = now - timedelta(hours=hours)
     feeds, errors, coverage = [], [], []
@@ -118,6 +120,7 @@ def run(edition, sources, hours, date, output):
         raw["wechatVerified"] = [c["name"] for c in channels if c["name"] not in failed]
     else:
         think_research.enrich(raw, sources)
+        print(f"THINK_WINDOW {now.isoformat()} {hours:g}")
         detail = think_research.summary(raw)
         print("::notice::" + detail)
         absent = [s["name"] for s in raw["deepResearch"]["coverage"]
@@ -129,6 +132,8 @@ def run(edition, sources, hours, date, output):
     (output / f"{edition}.json").write_text(json.dumps(raw, ensure_ascii=False))
     title = "全球智库观察" if edition == "think" else "每日信号简报"
     stats = f"过去 {hours:g} 小时，{configured} 个来源，{len(feeds)} 个有更新，{total} 篇，{len(errors)} 个未核实"
+    if edition == "think":
+        stats = "订阅与索引线索（不代表已取得正文） · " + stats
     missing = "、".join(error["source"] for error in errors)
     fallback = "、".join(feed["name"] for feed in feeds if "Google News" in feed["name"])
     level = "warning" if errors or not total else "notice"
@@ -139,7 +144,8 @@ def run(edition, sources, hours, date, output):
             if edition == "think":
                 print("\n### 官网正文与发布时间\n", detail, "\n", file=report)
                 for row in raw["deepResearch"]["coverage"]:
-                    print(f"- {row['name']} · 近期 {row['bodies']} · 首发 {row['current']}"
+                    print(f"- {row['name']} · 近七天 {row['week']}（仅日期 {row['weekDate']}，"
+                          f"PDF {row['weekPDF']}） · 背景 {row['bodies']-row['week']}"
                           f" · 往期或月度 {row['archive']} · 出版存档 {row['repository']}"
                           f" · PDF {row['pdf']} · 官方项目或期刊 {row['project']}", file=report)
     if edition == "think":

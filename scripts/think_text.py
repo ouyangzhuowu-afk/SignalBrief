@@ -37,7 +37,7 @@ _NONARTICLE = re.compile(
 )
 _BLOCKED = re.compile(
     r"^(?:just a moment|access denied|please verify|checking your browser|"
-    r"attention required|register for|new year honours|cart\b|page not found|"
+    r"attention required|browser verification|browser-überprüfung|register for|new year honours|cart\b|page not found|"
     r"security check|404\b|are you a robot|captcha|donate\b|verify you are human|"
     r"sorry, you have been blocked|forbidden|you are unable to access)", re.I
 )
@@ -319,7 +319,8 @@ def extract(html: str, url: str) -> dict:
     result = dict(title=title, publishedAt=published, updatedAt=updated,
                   author=re.sub(r"^(?:By:?\s+|作者[：:]\s*)", "", author, flags=re.I),
                   text="", kind="other", pdf="")
-    if not title or not path.strip("/") or _NONARTICLE.search(path) or _BLOCKED.search(title):
+    if (not title or not path.strip("/") or _NONARTICLE.search(path) or _BLOCKED.search(title)
+            or meta.get("og:type", "").lower().startswith("video")):
         return result
     result["pdf"] = reader.pdf
     if host == "politique-etrangere.com":
@@ -345,6 +346,8 @@ def extract(html: str, url: str) -> dict:
                     or re.search(r"^working papers?$|^scholarlyarticle$|^report$",
                                  str(schema.get("@type") or meta.get("og:type", "")), re.I))
         result["kind"] = "research" if research else "analysis"
+        if host == "hoover.org" and not reader.pdf:
+            result["kind"] = "analysis"
         if host == "politique-etrangere.com" and body:
             result["kind"] = "review"
     return result

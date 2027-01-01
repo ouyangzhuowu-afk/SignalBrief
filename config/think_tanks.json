@@ -42,6 +42,17 @@
     "domain": "wilsoncenter.org",
     "catalogs": [
       "/insight-analysis"
+    ],
+    "deposits": [
+      {
+        "title": "Chokepoints and the New Geography of Power",
+        "author": "Duncan Wood",
+        "publishedAt": "2026-07-27",
+        "link": "https://www.wilsoncenter.org/publication/chokepoints-and-new-geography-power",
+        "pdf": "https://www.wilsoncenter.org/sites/default/files/media/uploads/documents/Chokepoints%20and%20the%20New%20Geography%20of%20Power.pdf",
+        "sha256": "3d3902850296e5458097224810d84ee6b9346881c8a0afc6ab732ff8dd8fc770",
+        "project": "官网登记日 · 封面 2026 年 6 月"
+      }
     ]
   },
   {
@@ -58,9 +69,17 @@
     "category": "美国",
     "domain": "heritage.org",
     "catalogs": [
+      "/rss",
       "/research"
     ],
     "reports": [
+      {
+        "link": "https://www.heritage.org/sites/default/files/2026-12/BG3990.pdf",
+        "title": "Glyphosate: The Good, the Bad, and the Unknown",
+        "author": "Jennifer Galardi and Jay W. Richards",
+        "publishedAt": "2026-12-17",
+        "catalog": "https://www.heritage.org/technology/report/glyphosate-the-good-the-bad-and-the-unknown"
+      },
       {
         "link": "https://www.heritage.org/sites/default/files/2026-12/BG3987.pdf",
         "title": "Closing the Chinese-Visa Loophole in the Northern Mariana Islands: A Clear U.S. National Security Interest",
@@ -73,7 +92,8 @@
         "author": "John Spencer and Raphael BenLevi",
         "publishedAt": "2026-12-11"
       }
-    ]
+    ],
+    "feed": "https://www.heritage.org/rss"
   },
   {
     "name": "美国企业研究所（AEI）",
@@ -133,6 +153,10 @@
     "domain": "hoover.org",
     "catalogs": [
       "/research"
+    ],
+    "articles": [
+      "https://www.hoover.org/research/too-indispensable-fail-jensen-huang-howard-hughes-and-founder-dilemma-national-security",
+      "https://www.hoover.org/research/2026-fades-out-capitol-fog"
     ]
   },
   {
@@ -143,6 +167,13 @@
       "/publications"
     ],
     "reports": [
+      {
+        "link": "https://www.cgdev.org/sites/default/files/bed-nets-paradox.pdf",
+        "title": "The Bed Nets Paradox: Why Does the Lowest-Hanging Fruit in Global Health Not Get Picked?",
+        "author": "Justin Sandefur and Radhika Nagesh",
+        "publishedAt": "2026-12-21",
+        "catalog": "https://www.cgdev.org/publication/bed-nets-paradox"
+      },
       {
         "link": "https://www.cgdev.org/sites/default/files/are-stablecoins-disrupting-remittance-market.pdf",
         "catalog": "https://www.cgdev.org/publication/are-stablecoins-disrupting-remittance-market",
@@ -165,7 +196,45 @@
     "domain": "chathamhouse.org",
     "catalogs": [
       "/path/83/feed.xml",
-      "/path/whatsnew.xml"
+      "/path/whatsnew.xml",
+      "/publications/research-publications"
+    ],
+    "reports": [
+      {
+        "link": "https://www.chathamhouse.org/sites/default/files/2026-12/2026-12-23-nigeria-2027-elections-hoffmann-page.pdf",
+        "title": "How Nigeria’s 2027 elections can be a springboard for rebuilding voters’ trust in democratic governance",
+        "author": "Leena Koni Hoffmann and Matthew Page",
+        "publishedAt": "2026-12-23",
+        "catalog": "https://www.chathamhouse.org/2026/12/how-nigerias-2027-elections-can-be-springboard-rebuilding-voters-trust-democratic"
+      },
+      {
+        "link": "https://www.chathamhouse.org/sites/default/files/2026-12/2026-12-10-us-foreign-policy-post-trump-osullivan-et-al.pdf",
+        "title": "US foreign policy after Trump",
+        "author": "Olivia O’Sullivan, Andrew Payne, Laurel Rapp and Max Yoeli",
+        "publishedAt": "2026-12-10",
+        "catalog": "https://www.chathamhouse.org/2026/12/us-foreign-policy-after-trump"
+      },
+      {
+        "link": "https://www.chathamhouse.org/sites/default/files/2026-12/2026-12-10-russia-outreach-global-south-sabanadze.pdf",
+        "title": "Russia’s outreach to the Global South",
+        "author": "Natalie Sabanadze",
+        "publishedAt": "2026-12-10",
+        "catalog": "https://www.chathamhouse.org/2026/12/russias-outreach-global-south"
+      },
+      {
+        "link": "https://www.chathamhouse.org/sites/default/files/2026-12/2026-12-01-uks-fight-against-foreign-disinformation-new-ncid-wilkinson-krasodomski.pdf",
+        "title": "In the UK’s fight against foreign disinformation, the new NCID can be one tool of many",
+        "author": "Isabella Wilkinson and Alex Krasodomski",
+        "publishedAt": "2026-12-01",
+        "catalog": "https://www.chathamhouse.org/2026/12/uks-fight-against-foreign-disinformation-new-ncid-can-be-one-tool-many"
+      },
+      {
+        "link": "https://www.chathamhouse.org/sites/default/files/2026-11/2026-12-01-new-security-strategy-gulf-arab-states-saab.pdf",
+        "title": "A new security strategy for the Gulf Arab states",
+        "author": "Bilal Y. Saab",
+        "publishedAt": "2026-12-01",
+        "catalog": "https://www.chathamhouse.org/2026/12/new-security-strategy-gulf-arab-states"
+      }
     ]
   },
   {
@@ -191,7 +260,23 @@
         "link": "https://www.iiss.org/research-paper/2026/10/borderless-global-threats-criminal-hubs-and-regional-security-in-southeast-asia",
         "pdf": "https://eu-asean.eu/wp-content/uploads/2026/10/EU-ABC_iiss_borderless-global-threats_criminal-hubs-and-regional-security-in-southeast-asia.pdf",
         "sha256": "ec3f3ace9ea93dff617f5e77ab2e41599d5a3306bdd756499814c940b59d06dd"
+      },
+      {
+        "title": "Security Outlook: The evolving security landscape in Latin America",
+        "author": "Irene Mia and Fernanda Rios Herrera",
+        "publishedAt": "2026-12-14",
+        "link": "https://www.canninghouse.org/canning-insights/latam-outlook-2027",
+        "pdf": "https://www.canninghouse.org/storage/uploads/Canning%20House%20LatAm%20Report%202027_bzxzj.pdf",
+        "sha256": "a952b927fdce143c11deebb4acf75004fb0aea26f77af54f8563e18f845da439",
+        "project": "Canning House 联合出版 · 仅 IISS 作者章节（印刷页 111–123）",
+        "pages": [
+          109,
+          121
+        ]
       }
+    ],
+    "articles": [
+      "https://www.iiss.org/research-paper/2026/12/puppets-proxies-and-patriots-the-exploitation-of-hacktivism-in-inter-state-conflict/"
     ]
   },
   {
@@ -224,7 +309,9 @@
     "category": "欧洲大陆",
     "domain": "bruegel.org",
     "catalogs": [
-      "/publications"
+      "/publications",
+      "/publications/working-papers",
+      "/publications/policy-briefs"
     ],
     "reports": [
       {
@@ -257,7 +344,15 @@
     "catalogs": [
       "/research/publications/kiel-working-papers/",
       "/research/publications/kiel-policy-brief/",
-      "/research/publications/kiel-report/"
+      "/research/publications/kiel-report/",
+      "/research/publications/kiel-institute-economic-outlook/",
+      "/media/news/"
+    ],
+    "articles": [
+      "https://www.kielinstitut.de/publications/crisis-which-crisis-measuring-the-affordability-of-rental-housing-in-germany-20600/",
+      "https://www.kielinstitut.de/publications/world-economy-in-winter-2026-robust-growth-continues-20563/",
+      "https://www.kielinstitut.de/publications/german-economy-in-winter-2026-recovery-continues-firms-hold-back-20565/",
+      "https://www.kielinstitut.de/de/publikationen/mittelfristprojektion-fuer-deutschland-im-winter-2026-wachstum-im-tiefflug-konjunktur-verliert-an-kraft-20587/"
     ]
   },
   {
@@ -265,16 +360,55 @@
     "category": "欧洲大陆",
     "domain": "dgap.org",
     "catalogs": [
-      "/en/publications"
+      "/en/publications",
+      "https://internationalepolitik.de/de"
     ],
     "home": "https://dgap.org/en",
     "reports": [
       {
+        "link": "https://dgap.org/system/files/article_pdfs/DGAP%20Memo_Nr-41_DEZ-2026_3S_V2.pdf",
+        "title": "Nukleare Signale vor der französischen Präsidentschaftswahl",
+        "author": "Elias Ricken and Jacob Ross",
+        "publishedAt": "2026-12-17",
+        "catalog": "https://dgap.org/de/forschung/publikationen/nukleare-signale-vor-der-franzoesischen-praesidentschaftswahl"
+      },
+      {
+        "link": "https://dgap.org/system/files/article_pdfs/DGAP%20Memo_Nr-42_DEZ-2026_3S.pdf",
+        "title": "Deep Precision Strike: Deutschlands Weg zu weitreichenden Waffensystemen",
+        "author": "Emil Archambault, Max Becker and Sebastian Schwartz",
+        "publishedAt": "2026-12-16",
+        "catalog": "https://dgap.org/de/forschung/publikationen/deep-precision-strike-deutschlands-weg-zu-weitreichenden-waffensystemen"
+      },
+      {
+        "link": "https://dgap.org/system/files/article_pdfs/DGAP%20Policy%20Brief_No-27_DEC-26.pdf",
+        "title": "Chinese AI Exports Surpass Forecasting Estimates",
+        "author": "Valentin Weber",
+        "publishedAt": "2026-12-15",
+        "catalog": "https://dgap.org/en/research/publications/chinese-ai-exports-surpass-forecasting-estimates"
+      },
+      {
         "title": "Digital Transformation and Governance Gaps: Challenges for German Foreign and Development Policy. The Case of Serbia",
         "author": "Alena Epifanova (ed.), Đorđe Krivokapić, Tanja Maksic",
         "link": "https://dgap.org/system/files/article_pdfs/DGAP%20Report_No-12_DEC-2026_19pp_0.pdf",
-        "publishedAt": "2026-12"
+        "publishedAt": "2026-12-10",
+        "catalog": "https://dgap.org/en/research/publications/serbia-digital-transformation-and-governance-gaps"
       }
+    ],
+    "deposits": [
+      {
+        "title": "Concluding Montenegro’s EU Accession: A Race Against Time",
+        "author": "Milan Nič, Sébastien Maillard, Wouter Zweers, Dimitar Bechev, Nikola Xaviereff, Iliriana Gjoni",
+        "publishedAt": "2026-12-09",
+        "link": "https://dgap.org/en/research/publications/concluding-montenegros-eu-accession-race-against-time",
+        "pdf": "https://institutdelors.eu/content/uploads/2026/12/DGAP-Policy-Brief_No-28_DEC-26_8pp.pdf",
+        "sha256": "7bbe1b99983e3e5b5c57c0f0d261653995dfcfac6b9e48d1738cf218b80d4fe7",
+        "project": "DGAP Policy Brief 28 · Jacques Delors Institute 联合发布"
+      }
+    ],
+    "articles": [
+      "https://internationalepolitik.de/de/das-neue-russland-0",
+      "https://internationalepolitik.de/de/ein-russischer-angriff-ist-nicht-auszuschliessen",
+      "https://internationalepolitik.de/de/amerikas-rechte-der-post-trump-aera"
     ]
   },
   {

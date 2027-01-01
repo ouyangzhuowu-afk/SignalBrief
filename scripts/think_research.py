@@ -16,9 +16,11 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from difflib import SequenceMatcher
 from html.parser import HTMLParser
+from http.client import IncompleteRead
 from importlib.util import find_spec
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
+from urllib.error import URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 if __package__:
@@ -48,8 +50,8 @@ PATHS = {
     "rusi.org": r"explore-our-research/publications/[\w-]+/",
     "odi.org": r"en/(?:insights|publications)/",
     "sipri.org": r"(?:publications|commentary)/(?:[\w-]+/)?20\d\d/",
-    "bruegel.org": r"(?:analysis|working-paper|policy-brief|policy-contribution)/",
-    "kielinstitut.de": r"publications/",
+    "bruegel.org": r"(?:analysis|working-paper|policy-brief|policy-contribution|first-glance)/",
+    "kielinstitut.de": r"(?:publications|de/publikationen)/",
     "dgap.org": r"(?:en/research/publications|de/forschung/publikationen)/",
     "swp-berlin.org": r"(?:en/publication|publikation)/",
     "idos-research.de": r"(?:en/)?[\w-]+/article/",
@@ -67,6 +69,8 @@ PAGES = {"cass.cn": "https://cass.cn/", "carnegieendowment.org": "https://carneg
 LEAD_PATH = {"brookings.edu": "articles", "csis.org": "analysis", "cfr.org": "articles",
              "cato.org": "blog", "aei.org": "commentary"}
 LOOKBACK_DAYS = 14
+WEEK_HOURS = 7 * 24
+IN_WEEK = ("current", "week_date")
 ARCHIVE_DAYS = 90
 MAX_PAGES = 18
 DIRECT_PDF = {"cgdev.org": "/sites/default/files/", "heritage.org": "/sites/default/files/",
@@ -75,6 +79,7 @@ DIRECT_PDF = {"cgdev.org": "/sites/default/files/", "heritage.org": "/sites/defa
               "ifri.org": "/sites/default/files/", "dgap.org": "/system/files/article_pdfs/",
               "chathamhouse.org": "/sites/default/files/", "aei.org": "/wp-content/uploads/"}
 PROJECTS = {
+    "dgap.org": ("internationalepolitik.de", r"/de/[a-z0-9-]{15,}", "Internationale Politik"),
     "aei.org": ("www.criticalthreats.org", r"/analysis/[\w-]{15,}", "Critical Threats Project"),
     "cato.org": ("humanprogress.org", r"/[a-z0-9-]{15,}/", "Human Progress"),
     "ifri.org": ("politique-etrangere.com", r"/20\d\d/\d\d/\d\d/[\w%-]+/", "Politique étrangère"),
@@ -107,8 +112,16 @@ def article_url(url, domain):
             and len(path.rstrip("/").split("/")[-1]) >= 7)
 
 
+CHAPTER = "https://www.canninghouse.org/canning-insights/latam-outlook-2027"
+PARTNER_PDFS = {
+    "iiss.org": "https://www.canninghouse.org/storage/uploads/Canning%20House%20LatAm%20Report%202027_bzxzj.pdf",
+    "dgap.org": "https://institutdelors.eu/content/uploads/2026/12/DGAP-Policy-Brief_No-28_DEC-26_8pp.pdf",
+}
+
+
 def allowed_resource(url, domain, pdf):
     return (official(url, domain) or
+            (pdf and url == PARTNER_PDFS.get(domain)) or
             (pdf and domain == "iiss.org" and re.fullmatch(
                 r"https://eu-asean\.eu/wp-content/uploads/20\d\d/\d\d/EU-ABC_iiss_[\w-]+\.pdf", url))
             or (pdf and domain == "hoover.org" and think_text.hoover_document(urlsplit(url))))
@@ -126,6 +139,16 @@ class SafeRedirect(HTTPRedirectHandler):
 
 
 def fetch(url, domain, pdf=False, catalog=False):
+    try:
+        return _fetch(url, domain, pdf, catalog)
+    except (TimeoutError, ConnectionResetError, IncompleteRead, URLError) as exc:
+        if not isinstance(getattr(exc, "reason", exc), (TimeoutError, ConnectionResetError, IncompleteRead)):
+            raise
+        time.sleep(.6)
+        return _fetch(url, domain, pdf, catalog)
+
+
+def _fetch(url, domain, pdf, catalog):
     if not allowed_resource(url, domain, pdf):
         raise ValueError("not first party")
     limit = 22_000_000 if pdf else 6_000_000 if catalog else 3_500_000
@@ -135,6 +158,9 @@ def fetch(url, domain, pdf=False, catalog=False):
         data = response.read(limit + 1)
         if len(data) > limit or not allowed_resource(final, domain, pdf):
             raise ValueError("oversize or invalid response")
+        expected = response.headers.get("Content-Length", "")
+        if expected.isdigit() and len(data) < int(expected):
+            raise IncompleteRead(data, int(expected) - len(data))
         if pdf:
             if not data.startswith(b"%PDF-"):
                 raise ValueError("not a PDF")
@@ -177,19 +203,22 @@ def candidates(domain, leads, homepage):
                 if domain in ("brookings.edu", "aei.org"):
                     target += "/"
                 links[target] = ("index-match", title)
+    order = interleave([list(links), homepage])
     for url in homepage:
         links.setdefault(url, ("official", ""))
-    return list(links.items())[:MAX_PAGES]
+    return [(url, links[url]) for url in order[:MAX_PAGES]]
 
 
-def pdf_text(blob):
+def pdf_text(blob, first=1, last=240):
+    if not (type(first) is type(last) is int and 1 <= first <= last <= 240):
+        raise ValueError("invalid page range")
     # Prefer the system reader. An absent parser is a visible gap, never a full-text hit.
     if shutil.which("pdftotext"):
-        cmd = ["pdftotext", "-f", "1", "-l", "240", "-enc", "UTF-8", "-", "-"]
+        cmd = ["pdftotext", "-f", str(first), "-l", str(last), "-enc", "UTF-8", "-", "-"]
     elif find_spec("pypdf"):
         cmd = [sys.executable, "-IB", "-c",
                "import io,sys,pypdf; p=pypdf.PdfReader(io.BytesIO(sys.stdin.buffer.read())); "
-               "print('\\n\\n'.join(page.extract_text() for page in p.pages[:240]))"]
+               f"print('\\n\\n'.join(page.extract_text() for page in p.pages[{first-1}:{last}]))"]
     else:
         raise ValueError("PDF reader unavailable")
     proc = subprocess.run(cmd, input=blob, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
@@ -203,7 +232,7 @@ def strong_body(text):
 
 def in_window(value, now, hours):
     when = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    if when.date() > now.date() or (when.tzinfo and when > now):
+    if (when > now if when.tzinfo else when.date() > now.date()):
         raise ValueError("future publication")
     return bool(when.tzinfo and now - timedelta(hours=hours) <= when)
 
@@ -219,6 +248,10 @@ def classify(stamp, now, hours, updated="", archive=False):
     if in_window(stamp, now, hours):
         return "current"
     age = (now.date() - datetime.fromisoformat(stamp.replace("Z", "+00:00")).date()).days
+    # At day precision the partial first day of a rolling week is ambiguous.
+    # Never manufacture midnight or treat a revised paper as a new publication.
+    if hours == WEEK_HOURS and re.fullmatch(r"\d{4}-\d\d-\d\d", stamp) and 0 <= age < 7:
+        return "week_date"
     if age <= LOOKBACK_DAYS or (updated and in_window(updated, now, hours)):
         return "background"
     if archive and age <= ARCHIVE_DAYS:
@@ -247,10 +280,10 @@ def direct_report(domain, record, now, hours):
     link, title, stamp = (record[k] for k in ("link", "title", "publishedAt"))
     if not article_url(link, domain) or not link.lower().endswith(".pdf"):
         raise ValueError("unapproved PDF")
-    window = classify(stamp, now, hours, archive=True)
-    if window == "current":
-        # The PDF supplement is for background only. A catalog timestamp is not proof of launch.
+    if not re.fullmatch(r"\d{4}-\d\d(?:-\d\d)?", stamp):
         raise ValueError("need original publication date")
+    from_index = record.get("catalog", "").startswith("https://ideas.repec.org/")
+    window = classify(stamp, now, hours, archive=True)
     pdf, text = read_pdf(domain, link, title)
     if not article_url(pdf, domain):
         raise ValueError("unapproved PDF redirect")
@@ -259,9 +292,9 @@ def direct_report(domain, record, now, hours):
         raise ValueError("PDF metadata mismatch")
     if domain == "heritage.org":
         full_date = datetime.strptime(stamp, "%Y-%m-%d")
-        if not re.search(full_date.strftime(r"%B\s+%-d,\s+%Y"), head, re.I):
+        if not re.search(rf"{full_date:%B}\s+0?{full_date.day},\s+{full_date.year}", head, re.I):
             raise ValueError("PDF date mismatch")
-    if record.get("catalog", "").startswith("https://ideas.repec.org/"):
+    if from_index:
         # An index date can be later than the publication month printed on the report.
         match = re.search(r"(?i)\b(January|February|March|April|May|June|July|August|"
                           r"September|October|November|December)\s+(20\d\d)\b", head)
@@ -270,24 +303,37 @@ def direct_report(domain, record, now, hours):
         else:
             stamp = stamp[:7]
         window = classify(stamp, now, hours, archive=True)
+    elif window == "week_date" and not record.get("catalog"):
+        # An ad-hoc date without a publisher page must be printed on the report.
+        date = datetime.fromisoformat(stamp)
+        if not re.search(rf"\b(?:{date:%B}\s+0?{date.day},?\s+{date.year}|"
+                         rf"0?{date.day}\s+{date:%B}\s+{date.year}|{stamp})\b", head, re.I):
+            raise ValueError("PDF date not confirmed")
     return dict(title=title, author=record["author"], publishedAt=stamp, updatedAt="",
                 link=pdf, pdf=pdf, domain=domain, bodyType="pdf", kind="research",
                 text=text, via="report", window=window)
 
 
 def deposited_report(domain, record, now):
-    # The IISS publisher page identifies the study. Its funder also hosts the signed edition.
-    if (domain != "iiss.org" or not article_url(record["link"], domain)
+    # Pin exact bytes and verify attribution. A contributed chapter is not the whole volume.
+    chapter = domain == "iiss.org" and record["pdf"] == PARTNER_PDFS["iiss.org"]
+    markers = {"iiss.org": ["International Institute for Strategic Studies"],
+               "dgap.org": ["DGAP", "German Council on Foreign Relations"],
+               "wilsoncenter.org": ["Wilson Center", "Duncan Wood"]}
+    if chapter:
+        markers[domain] = ["Irene Mia", "Fernanda Rios Herrera", "IISS", "Security Outlook"]
+    if (domain not in markers or (record["link"] != CHAPTER if chapter else not article_url(record["link"], domain))
+            or record.get("pages") != ([109, 121] if chapter else None)
             or not allowed_resource(record["pdf"], domain, True)):
         raise ValueError("unapproved deposit")
     in_window(record["publishedAt"], now, 24)
     final, blob = fetch(record["pdf"], domain, pdf=True)
     if final != record["pdf"] or hashlib.sha256(blob).hexdigest() != record["sha256"]:
         raise ValueError("deposit changed")
-    text = pdf_text(blob)
-    head = " ".join(text[:3000].split())
-    if (not strong_body(text) or record["title"] not in head or
-            "International Institute for Strategic Studies" not in head):
+    text = pdf_text(blob, *record.get("pages", []))
+    head = " ".join(text[:3000].split()).casefold()
+    if (not strong_body(text) or not tokens(record["title"]).issubset(tokens(head))
+            or not all(m.casefold() in head for m in markers[domain])):
         raise ValueError("unverified deposit")
     return dict(record, text=text, domain=domain, updatedAt="", via="deposit", kind="research",
                 bodyType="pdf", window="repository")
@@ -363,7 +409,9 @@ def catalog_entries(domain, base, html):
         if not article_url(url, domain) or url.lower().endswith(".pdf"):
             continue
         title = item.findtext("title", "").strip()
-        if domain == "chathamhouse.org":
+        if domain == "heritage.org" and "/commentary/" in urlsplit(url).path:
+            content = item.findtext("description", "")
+        elif domain == "chathamhouse.org":
             content = item.findtext("description", "")
             if not re.search(r"<span>(Expert comment|The World Today|Research paper|Briefing paper)</span>",
                              content[:750], re.I):
@@ -372,7 +420,8 @@ def catalog_entries(domain, base, html):
             content = item.findtext("{http://purl.org/rss/1.0/modules/content/}encoded", "")
         urls.append(url)
         # A teaser, even a long one, never replaces a report PDF.
-        if (domain in ("aei.org", "chathamhouse.org") and title and len(content) > 2800
+        if (domain in ("aei.org", "chathamhouse.org", "heritage.org") and title and len(content) > 2800
+                and (domain != "heritage.org" or "/commentary/" in urlsplit(url).path)
                 and content.count("<p") >= 7 and "/research-products/" not in url
                 and not re.search(r"read (?:the )?(?:full|more)|continue reading|\[\s*…\s*\]", content, re.I)):
             try:
@@ -393,6 +442,31 @@ def interleave(groups):
             if index < len(group):
                 queue[group[index]] = None
     return list(queue)
+
+
+def related_articles(domain, base, html):
+    """Follow only the most recent official newsroom links to publication records."""
+    if domain != "kielinstitut.de" or urlsplit(base).path != "/media/news/":
+        return []
+    found = {}
+    for link in re.findall(r"""<a\b[^>]*?\bhref=["']([^"'#?]+)["']""", html, re.I):
+        url = urljoin(base, link)
+        if official(url, domain) and re.fullmatch(r"/media/news/[\w-]{15,}/?", urlsplit(url).path):
+            found[url] = None
+    return list(found)[:4]
+
+
+def count_items(stats, items):
+    stats["bodies"] = sum(a["window"] in (*IN_WEEK, "background") for a in items)
+    stats["current"] = sum(a["window"] == "current" for a in items)
+    stats["weekDate"] = sum(a["window"] == "week_date" for a in items)
+    stats["week"] = stats["current"] + stats["weekDate"]
+    stats["weekPDF"] = sum(a["window"] in IN_WEEK and a["bodyType"] == "pdf" for a in items)
+    stats["archive"] = sum(a["window"] == "archive" for a in items)
+    stats["repository"] = sum(a["window"] == "repository" for a in items)
+    stats["pdf"] = sum(a["bodyType"] == "pdf" for a in items)
+    stats["publisherFeed"] = sum(a["via"] == "publisher-feed" for a in items)
+    stats["project"] = sum(bool(a.get("project")) for a in items)
 
 
 def collect_domain(cfg, leads, now, hours):
@@ -424,9 +498,12 @@ def collect_domain(cfg, leads, now, hours):
     home = cfg.get("home") or PAGES.get(domain, f"https://www.{domain}/")
     groups, embedded = [], {}
     limited = False
-    for path in [""] + cfg.get("catalogs", []):
+    catalogs = [""] + cfg.get("catalogs", [])
+    for path in catalogs:
         try:
             base, html = fetch(urljoin(home, path), domain, catalog=True)
+            if path == "/media/news/":
+                catalogs.extend(related_articles(domain, base, html))
             links, full = catalog_entries(domain, base, html)
             if not links:
                 gap(ValueError("no research links"))
@@ -438,7 +515,8 @@ def collect_domain(cfg, leads, now, hours):
             if getattr(exc, "code", None) == 429:
                 limited = True
                 break
-    pages = interleave(groups)
+    pages = list(dict.fromkeys(u for u in cfg.get("articles", []) if article_url(u, domain)))
+    pages = list(dict.fromkeys(pages + interleave(groups)))
     stats["discovered"] = len(pages)
     denied = {}
     for url, (origin, title) in candidates(domain, leads, pages):
@@ -494,7 +572,8 @@ def collect_domain(cfg, leads, now, hours):
             except Exception as exc:
                 gap(exc)
     if domain in ("dgap.org", "aei.org", "bruegel.org") and not any(
-            doc["bodyType"] == "pdf" and doc["kind"] == "research" for doc in items):
+            doc["bodyType"] == "pdf" and doc["kind"] == "research"
+            and doc["window"] != "repository" for doc in items):
         try:
             from importlib import import_module
             source = {"dgap.org": "ssoar", "aei.org": "eric", "bruegel.org": "econstor"}[domain]
@@ -510,13 +589,7 @@ def collect_domain(cfg, leads, now, hours):
             gap(exc)
     if time.monotonic() >= deadline:
         gap(ValueError("time budget"))
-    stats["bodies"] = sum(a["window"] in ("current", "background") for a in items)
-    stats["current"] = sum(a["window"] == "current" for a in items)
-    stats["archive"] = sum(a["window"] == "archive" for a in items)
-    stats["repository"] = sum(a["window"] == "repository" for a in items)
-    stats["pdf"] = sum(a["bodyType"] == "pdf" for a in items)
-    stats["publisherFeed"] = sum(a["via"] == "publisher-feed" for a in items)
-    stats["project"] = sum(bool(a.get("project")) for a in items)
+    count_items(stats, items)
     return stats, items
 
 
@@ -528,8 +601,8 @@ def enrich(raw, sources):
                                                          raw["windowHours"]), sources))
     stats = [s for s, _ in results]
     docs = [doc for _, items in results for doc in items]
-    docs.sort(key=lambda d: (d["window"] == "current", d["publishedAt"][:10]), reverse=True)
-    raw["deepResearch"] = dict(articles=[d for d in docs if d["window"] in ("current", "background")],
+    docs.sort(key=lambda d: (d["window"] in IN_WEEK, d["publishedAt"][:10]), reverse=True)
+    raw["deepResearch"] = dict(articles=[d for d in docs if d["window"] in (*IN_WEEK, "background")],
                                archive=[d for d in docs if d["window"] == "archive"],
                                repository=[d for d in docs if d["window"] == "repository"],
                                coverage=stats, backgroundDays=LOOKBACK_DAYS, archiveDays=ARCHIVE_DAYS)
@@ -539,12 +612,14 @@ def enrich(raw, sources):
 def summary(raw):
     research = raw["deepResearch"]
     docs = research["articles"]
-    current = [a for a in docs if a["window"] == "current"]
-    recent = sum(bool(s["bodies"]) for s in research["coverage"])
+    week = [a for a in docs if a["window"] in IN_WEEK]
+    by_date = sum(d["window"] == "week_date" for d in week)
+    recent = len({d["domain"] for d in week})
     missing = [s["name"] for s in research["coverage"]
                if not s["bodies"] and not s.get("archive") and not s.get("repository")]
-    return (f'官网正文候选 {len(docs)} 篇，来自 {recent} 家（含官方项目和期刊）。'
-            f'窗口内首发 {len(current)} 篇，背景 {len(docs)-len(current)} 篇。'
+    return (f'官网正文候选中，过去 {raw["windowHours"]:g} 小时有 {recent} 家 {len(week)} 篇'
+            f'（含官方项目和期刊，精确时间 {len(week)-by_date} 篇，按日期 {by_date} 篇）。'
+            f'背景 {len(docs)-len(week)} 篇。'
             f'另有往期或月度 {len(research.get("archive", []))} 篇，出版存档 '
             f'{len(research.get("repository", []))} 篇。各渠道去重后来自 '
             f'{len(research["coverage"])-len(missing)} 家。未取得正文 {len(missing)} 家{"、".join(missing)}')
@@ -596,11 +671,8 @@ if __name__ == "__main__":
                        or (item["domain"] == d["domain"] and item["title"] == d["title"]) for d in previous):
                 docs.append(dict(item, institution=cfg["name"]))
                 stat = next(s for s in raw["deepResearch"]["coverage"] if s["domain"] == cfg["domain"])
-                stat["bodies"] += int(not older)
-                stat["archive"] = stat.get("archive", 0) + int(older)
-                stat["pdf"] = stat.get("pdf", 0) + int(item["bodyType"] == "pdf")
-                stat["project"] = stat.get("project", 0) + int(bool(item.get("project")))
-                stat["current"] += int(item["window"] == "current")
+                count_items(stat, [a for group in ("articles", "archive", "repository")
+                                   for a in research.get(group, []) if a["domain"] == cfg["domain"]])
                 stat["tried"] += 1
     args.raw.write_text(json.dumps(raw, ensure_ascii=False), encoding="utf-8")
     print(summary(raw))

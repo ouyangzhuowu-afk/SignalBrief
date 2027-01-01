@@ -39,9 +39,9 @@ def export(raw, path, private=False, note=""):
     code = json.dumps(docs, ensure_ascii=False, separators=(",", ":")).replace("<", r"\u003c")
     title = "智库正文阅读器" if private else "智库原文索引"
     counts = [len({d["domain"] for d in docs}), len(docs), sum(d["bodyType"] == "pdf" for d in docs),
-              sum(d["window"] == "current" for d in docs)]
-    stats = "　·　".join(f"<b>{n}</b> {desc}" for n, desc in zip(counts, ("家机构", "篇候选", "篇 PDF", "篇窗口内首发")))
-    edition = ("本机私阅　·　打开标题可读已提取文字。请勿转发此文件。原文排版、图表和扫描页请查官网。"
+              sum(d["window"] in ("current", "week_date") for d in docs)]
+    stats = "　·　".join(f"<b>{n}</b> {desc}" for n, desc in zip(counts, ("家机构", "篇候选", "篇 PDF", "篇窗口内发布")))
+    edition = ("个人私阅　·　点击标题阅读已提取文字。请勿转发此文件。原文排版、图表和扫描页请查官网。"
                if private else "公开链接版　·　打开标题前往原文。部分站点可能需要浏览器验证。")
     with path.open("x", encoding="utf-8") as f:
         if private:
@@ -73,7 +73,7 @@ button:hover,.pdf:hover{background:#e7f6f0}
 .row:hover{background:#fcfefa}.row:first-child{border-top:2px solid var(--accent)}
 a,.title{color:var(--accent);text-decoration:none}.title{font:600 18px/1.45 Georgia,serif;overflow-wrap:anywhere;display:block;padding:0;background:none;text-align:left;border:none;margin:4px 0}
 .title:hover,a:hover{text-decoration:underline}.pdf{display:inline-block;font-weight:600;color:var(--accent);min-width:60px;text-align:center}
-.badge{font-size:12px;padding:2px 7px;border-radius:4px;color:#37514e;background:#edf2ee;margin-right:8px}.current{color:#fff;background:#086e62}
+.badge{font-size:12px;padding:2px 7px;border-radius:4px;color:#37514e;background:#edf2ee;margin-right:8px}.current,.week_date{color:#fff;background:#086e62}
 dialog{max-width:860px;width:96vw;border:none;border-radius:12px;padding:0;color:var(--ink);max-height:92vh}
 dialog::backdrop{background:#092125ac}.topline{display:flex;gap:20px;align-items:center;position:sticky;top:0;background:#fff;padding:12px 5%;border-bottom:1px solid var(--line)}
 .topline button{margin-left:auto}article{padding:2% 6% 7%;overflow-wrap:anywhere}
@@ -82,10 +82,10 @@ h2{font:600 25px/1.35 Georgia,serif;margin:6px 0 14px}#body{font:18px/1.8 Georgi
 </style></head><body><main>
 <header><div class="brand">SIGNALBRIEF　 /　 RESEARCH</div><h1>%%TITLE%%</h1>
 <p class="stats">%%STATS%%</p><p class="meta">%%NOTE%%</p><p class="meta">%%EDITION%%</p>
-<p class="meta">近期包括精确时间在窗口内的首发、近 14 日背景及新修订的旧文。往期、仅标月份和出版存档另列。研究分类由程序初筛，PDF 篇数按实际读到的载体统计。</p></header>
+<p class="meta">周度采集回溯 168 小时。仅标日期的文章按北京时间当天和此前 6 个日历日计算。更早的文章、修订旧文、仅标月份和存档分列。研究分类由程序初筛，PDF 篇数按实际读到的载体统计。</p></header>
 <nav><input id="q" type="search" placeholder="搜索机构或标题" aria-label="搜索机构或标题">
 <select id="org" aria-label="机构"><option value="">全部机构</option></select>
-<select id="time" aria-label="发表时段"><option value="">全部时段</option><option value="recent">近期候选</option><option value="current">窗口内首发</option><option value="background">近期背景</option><option value="archive">往期和月度</option><option value="repository">出版存档</option></select>
+<select id="time" aria-label="发表时段"><option value="">全部时段</option><option value="recent">近七天</option><option value="current">窗口内 · 有时刻</option><option value="week_date">周内 · 仅日期</option><option value="background">背景与修订</option><option value="archive">往期和月度</option><option value="repository">出版存档</option></select>
 <select id="kind" aria-label="类型"><option value="">全部类型</option><option value="pdf">仅 PDF</option><option value="research">研究类</option><option value="analysis">分析与评论</option><option value="review">书评</option></select>
 <button id="clear">重置</button></nav>
 <div id="summary" aria-live="polite"></div><div id="list"></div>
@@ -97,7 +97,7 @@ h2{font:600 25px/1.35 Georgia,serif;margin:6px 0 14px}#body{font:18px/1.8 Georgi
 <script>
 const $=id=>document.getElementById(id),docs=JSON.parse($('data').textContent);
 const names=new Map(docs.map(d=>[d.domain,d.institution]));
-const periods={current:'窗口内首发',background:'近期背景',archive:'往期或月度',repository:'出版存档'};
+const periods={current:'窗口内 · 有时刻',week_date:'周内 · 仅日期',background:'背景与修订',archive:'往期或月度',repository:'出版存档'};
 const types={research:'研究类',analysis:'分析与评论',review:'书评'};
 for(const [domain,label] of [...names].sort((a,b)=>a[1].localeCompare(b[1],"zh"))){
  $('org').add(new Option(label+' · '+docs.filter(d=>d.domain===domain).length,domain))}
@@ -112,7 +112,7 @@ function openDoc(d){
 }
 function paint(){
  const q=$('q').value.toLowerCase().trim(),org=$('org').value,t=$('time').value,k=$('kind').value;
- const selected=docs.filter(d=>(!org||org===d.domain)&&(!t||(t==='recent'?['current','background'].includes(d.window):d.window===t))&&(!k||d.kind===k||d.bodyType===k)&&[d.institution,d.domain,d.title,d.project,d.author||''].join(' ').toLowerCase().includes(q));
+ const selected=docs.filter(d=>(!org||org===d.domain)&&(!t||(t==='recent'?['current','week_date'].includes(d.window):d.window===t))&&(!k||d.kind===k||d.bodyType===k)&&[d.institution,d.domain,d.title,d.project,d.author||'',d.text||''].join(' ').toLowerCase().includes(q));
  $('summary').textContent=selected.length?'显示 '+new Set(selected.map(d=>d.domain)).size+' 家机构的 '+selected.length+' 篇，其中 PDF '+selected.filter(d=>d.bodyType==='pdf').length+' 篇':'未找到相符的原文，可更换条件或重置。';
  const part=document.createDocumentFragment();
  for(const d of selected){
@@ -120,7 +120,7 @@ function paint(){
   m.append(node('span',periods[d.window],'badge '+d.window),document.createTextNode([d.publishedAt.slice(0,10),d.institution,d.project].filter(Boolean).join(' · ')));
   const h=d.text?node('button',d.title,'title'):link(d.link,d.title,'title');
   if(d.text)h.onclick=()=>openDoc(d);
-  detail.append(m,h,node('small',[types[d.kind],d.via==='publisher-feed'?'官方全文订阅':d.via==='deposit'?'资助方托管':d.window==='repository'?d.via.toUpperCase()+' 研究库':d.domain,d.author||''].filter(Boolean).join(' · ')));
+  detail.append(m,h,node('small',[types[d.kind],d.via==='publisher-feed'?'官方全文订阅':d.via==='deposit'?'核验存档':d.window==='repository'?d.via.toUpperCase()+' 研究库':d.domain,d.author||''].filter(Boolean).join(' · ')));
   row.append(detail,link(d.pdf||d.link,d.pdf?'PDF ↗':'原文 ↗','pdf'));part.append(row)
  }
  $('list').replaceChildren(part);

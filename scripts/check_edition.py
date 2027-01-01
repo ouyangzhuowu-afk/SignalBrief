@@ -58,7 +58,7 @@ def _sources(raw, day, links, research):
             if not research.strong_body(item["text"]):
                 raise ValueError("Missing source body")
             stamp = item["publishedAt"]
-            background = not research.in_window(stamp, end, hours)
+            background = research.classify(stamp, end, hours, item.get("updatedAt", "")) not in research.IN_WEEK
             published = Day.fromisoformat(stamp[:10])
             if link in verified and verified[link] != (published, background):
                 raise ValueError("Conflicting dates for one source")
@@ -108,7 +108,8 @@ def _think(md, day, raw):
             raise ValueError("Use a distinct primary article for each lead")
         primary.add(link)
         stated = Day.fromisoformat(date[1])
-        original, background = evidence.get(link, (stated, (day - stated).days > 1))
+        # A public edition lacks private timestamps. The raw check resolves the partial boundary day.
+        original, background = evidence.get(link, (stated, (day - stated).days > 7))
         if stated != original or stated > day:
             raise ValueError(f"Article {pos} has a wrong publication date")
         if background and "背景" not in heading and not re.search(r"^原文日期[^\n]*背景", copy, re.M):
