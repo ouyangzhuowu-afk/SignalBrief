@@ -73,6 +73,20 @@ class WeekTests(unittest.TestCase):
         leads = [dict(link=URL + str(i)) for i in range(25)]
         self.assertIn(URL, dict(r.candidates("heritage.org", leads, [URL])))
 
+    def test_journal_review_is_never_counted_as_a_research_paper(self):
+        base = "https://politique-etrangere.com/feed/"
+        url = "https://politique-etrangere.com/2026/12/28/une-recension/"
+        xml = f"""<rss xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel>
+            <item><title>Review</title><link>{url}</link><pubDate>Mon, 28 Dec 2026 08:00:00 +0000</pubDate>
+            <content:encoded><![CDATA[<p>Cette recension analyse un ouvrage.</p>{BODY}]]></content:encoded>
+            </item></channel></rss>"""
+        self.assertFalse(r.catalog_entries("ifri.org", base, xml.replace("un ouvrage", "dans son intégralité"))[1])
+        html = r.catalog_entries("ifri.org", base, xml)[1][url]
+        doc = r.read_article("ifri.org", url, "publisher-feed", "", END, 168, embedded=html)
+        stats = {}
+        r.count_items(stats, [doc])
+        self.assertEqual((stats["week"], stats["weekReview"], stats["weekResearchPDF"]), (1, 1, 0))
+
     def test_contributed_chapter_is_scoped(self):
         cfg = next(c for c in json.loads(r.CONFIG.read_text()) if c["domain"] == "iiss.org")
         record = next(x for x in cfg["deposits"] if x["link"] == r.CHAPTER)

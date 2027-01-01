@@ -420,7 +420,11 @@ def catalog_entries(domain, base, html):
             content = item.findtext("{http://purl.org/rss/1.0/modules/content/}encoded", "")
         urls.append(url)
         # A teaser, even a long one, never replaces a report PDF.
-        if (domain in ("aei.org", "chathamhouse.org", "heritage.org") and title and len(content) > 2800
+        journal_review = (domain == "ifri.org" and urlsplit(base).hostname == "politique-etrangere.com"
+                          and urlsplit(url).hostname == "politique-etrangere.com"
+                          and "Cette recension" in content[:350] and "dans son intégralité" not in content)
+        if ((domain in ("aei.org", "chathamhouse.org", "heritage.org") or journal_review)
+                and title and len(content) > 2800
                 and (domain != "heritage.org" or "/commentary/" in urlsplit(url).path)
                 and content.count("<p") >= 7 and "/research-products/" not in url
                 and not re.search(r"read (?:the )?(?:full|more)|continue reading|\[\s*…\s*\]", content, re.I)):
@@ -490,6 +494,9 @@ def count_items(stats, items):
     stats["weekDate"] = sum(a["window"] == "week_date" for a in items)
     stats["week"] = stats["current"] + stats["weekDate"]
     stats["weekPDF"] = sum(a["window"] in IN_WEEK and a["bodyType"] == "pdf" for a in items)
+    stats["weekReview"] = sum(a["window"] in IN_WEEK and a.get("kind") == "review" for a in items)
+    stats["weekResearchPDF"] = sum(a["window"] in IN_WEEK and a.get("kind") == "research"
+                                   and a["bodyType"] == "pdf" for a in items)
     stats["archive"] = sum(a["window"] == "archive" for a in items)
     stats["repository"] = sum(a["window"] == "repository" for a in items)
     stats["pdf"] = sum(a["bodyType"] == "pdf" for a in items)

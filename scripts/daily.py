@@ -151,7 +151,8 @@ def run(edition, sources, hours, date, output):
                 print("\n### 官网正文与发布时间\n", detail, "\n", file=report)
                 for row in raw["deepResearch"]["coverage"]:
                     print(f"- {row['name']} · 近七天 {row['week']}（仅日期 {row['weekDate']}，"
-                          f"PDF {row['weekPDF']}） · 背景 {row['bodies']-row['week']}"
+                          f"PDF {row['weekPDF']}，其中研究类 PDF {row['weekResearchPDF']}，"
+                          f"另按体裁统计书评 {row['weekReview']}） · 背景 {row['bodies']-row['week']}"
                           f" · 往期或月度 {row['archive']} · 出版存档 {row['repository']}"
                           f" · PDF {row['pdf']} · 官方项目或期刊 {row['project']}", file=report)
     if edition == "think":

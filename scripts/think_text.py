@@ -346,7 +346,7 @@ def extract(html: str, url: str) -> dict:
                     or re.search(r"^working papers?$|^scholarlyarticle$|^report$",
                                  str(schema.get("@type") or meta.get("og:type", "")), re.I))
         result["kind"] = "research" if research else "analysis"
-        if host == "hoover.org" and not reader.pdf:
+        if (host == "hoover.org" and not reader.pdf) or (host == "cass.cn" and "学者视窗" in title):
             result["kind"] = "analysis"
         if host == "politique-etrangere.com" and body:
             result["kind"] = "review"
