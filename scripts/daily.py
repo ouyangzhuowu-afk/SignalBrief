@@ -10,6 +10,7 @@ from urllib.parse import urlencode, urljoin, urlsplit
 from urllib.request import urlopen
 
 import fetch_briefing as fb
+import think_research
 import wechat_public
 
 
@@ -115,6 +116,10 @@ def run(edition, sources, hours, date, output):
                rssActiveFeeds=len(feeds), rssTotalArticles=total, rssFeeds=feeds, rssErrors=errors)
     if edition == "daily":
         raw["wechatVerified"] = [c["name"] for c in channels if c["name"] not in failed]
+    else:
+        think_research.enrich(raw, sources)
+        detail = think_research.summary(raw)
+        print("::notice::" + detail)
     (output / f"{edition}.json").write_text(json.dumps(raw, ensure_ascii=False))
     title = "全球智库观察" if edition == "think" else "每日信号简报"
     stats = f"过去 {hours:g} 小时，{configured} 个来源，{len(feeds)} 个有更新，{total} 篇，{len(errors)} 个未核实"
@@ -125,6 +130,13 @@ def run(edition, sources, hours, date, output):
     if os.getenv("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as report:
             print(f"## {title}\n\n{stats}\n", *coverage, sep="\n", file=report)
+            if edition == "think":
+                print("\n### 官网正文与发布时间\n", detail, "\n", file=report)
+                for row in raw["deepResearch"]["coverage"]:
+                    print(f"- {row['name']} · 尝试 {row['tried']} · 正文 {row['bodies']}"
+                          f" · 窗口内首发 {row['current']}", file=report)
+    if edition == "think":
+        return sum(s["bodies"] > 0 for s in raw["deepResearch"]["coverage"]) >= 2 and not errors
     if total:
         lines = [f"# SignalBrief {title} · {date}", "", "> " + stats, ""]
         for feed in feeds:
@@ -149,7 +161,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if not 0 < args.hours <= 8760:
         parser.error("hours must be in (0, 8760]")
-    args.output.mkdir(parents=True, exist_ok=False)
+    args.output.mkdir(parents=True, exist_ok=False, mode=0o700)
     daily = json.loads(Path("config/rss_sources.json").read_text())["feeds"]
     think = json.loads(Path("config/think_tanks.json").read_text())
     healthy = True

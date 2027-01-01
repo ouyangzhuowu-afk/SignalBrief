@@ -21,3 +21,7 @@ Thumbs.db
 wechat-latest.json
 wechat-latest.partial
 wechat-candidate-*.json
+
+# Private editorial evidence (including complete research bodies)
+daily.json
+think.json

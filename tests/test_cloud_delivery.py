@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from scripts import cloud_delivery as delivery
+from tests.test_quality import think_copy
 
 
 NOW = datetime(2026, 12, 31, 10, tzinfo=timezone(timedelta(hours=8)))
@@ -40,9 +41,9 @@ class CloudDeliveryTests(unittest.TestCase):
         Path("outputs/think-tanks").mkdir(parents=True)
         body = "".join(f"\n## {n}、主题\n" + "核心事实 为什么值得关注 来源 研究结论" * 30
                        + f"[来源](https://example.org/{n})\n" for n in "一二三四")
-        for folder, title in (("outputs", "每日信号简报"), ("outputs/think-tanks", "全球智库观察")):
-            Path(folder, DAY + ".md").write_text(f"# SignalBrief {title} · {DAY}\n" + body,
-                                                encoding="utf-8")
+        Path("outputs", DAY + ".md").write_text(f"# SignalBrief 每日信号简报 · {DAY}\n" + body,
+                                              encoding="utf-8")
+        Path("outputs/think-tanks", DAY + ".md").write_text(think_copy(DAY), encoding="utf-8")
         self.commit()
         self.start(patch.object(delivery, "report"))
         self.clock = self.start(patch.object(delivery, "now_beijing", return_value=NOW))

@@ -67,6 +67,7 @@ class PipelineTests(unittest.TestCase):
                 check_edition.validate(text, edition, date)
         body = '\n'.join('## ' + n + '、主题\n' + '核心事实 为什么值得关注 来源 研究结论' * 30
                          + f'[机构](https://example.org/{n})' for n in '一二三四')
-        check_edition.validate(title + '\n' + body, 'think', date)
+        with self.assertRaises(ValueError):
+            check_edition.validate(title + '\n' + body, 'think', date)
         with self.assertRaises(ValueError):
             check_edition.validate(title + '\n' + body + '公众号·测试', 'think', date)
