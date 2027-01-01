@@ -2,12 +2,18 @@
   {
     "name": "布鲁金斯学会",
     "category": "美国",
-    "domain": "brookings.edu"
+    "domain": "brookings.edu",
+    "catalogs": [
+      "/feed/"
+    ]
   },
   {
     "name": "战略与国际研究中心（CSIS）",
     "category": "美国",
-    "domain": "csis.org"
+    "domain": "csis.org",
+    "catalogs": [
+      "/analysis"
+    ]
   },
   {
     "name": "外交关系委员会（CFR）",
@@ -17,121 +23,274 @@
   {
     "name": "大西洋理事会",
     "category": "美国",
-    "domain": "atlanticcouncil.org"
+    "domain": "atlanticcouncil.org",
+    "catalogs": [
+      "/in-depth-research-reports/"
+    ]
   },
   {
     "name": "卡内基国际和平基金会",
     "category": "美国",
-    "domain": "carnegieendowment.org"
+    "domain": "carnegieendowment.org",
+    "catalogs": [
+      "/sitemaps/research-0.xml"
+    ]
   },
   {
     "name": "威尔逊中心",
     "category": "美国",
-    "domain": "wilsoncenter.org"
+    "domain": "wilsoncenter.org",
+    "catalogs": [
+      "/insight-analysis"
+    ]
   },
   {
     "name": "兰德公司（RAND）",
     "category": "美国",
-    "domain": "rand.org"
+    "domain": "rand.org",
+    "catalogs": [
+      "/pubs.html",
+      "/pubs/research_reports.html"
+    ]
   },
   {
     "name": "传统基金会",
     "category": "美国",
-    "domain": "heritage.org"
+    "domain": "heritage.org",
+    "catalogs": [
+      "/research"
+    ],
+    "reports": [
+      {
+        "link": "https://www.heritage.org/sites/default/files/2026-12/BG3987.pdf",
+        "title": "Closing the Chinese-Visa Loophole in the Northern Mariana Islands: A Clear U.S. National Security Interest",
+        "author": "Andrew J. Harding and Todd Bensman",
+        "publishedAt": "2026-12-17"
+      },
+      {
+        "link": "https://www.heritage.org/sites/default/files/2026-12/SR342_0.pdf",
+        "title": "A Model Ally: How Israel Is a Strategic Asset to the United States",
+        "author": "John Spencer and Raphael BenLevi",
+        "publishedAt": "2026-12-11"
+      }
+    ]
   },
   {
     "name": "美国企业研究所（AEI）",
     "category": "美国",
-    "domain": "aei.org"
+    "domain": "aei.org",
+    "catalogs": [
+      "/research-products/reports/",
+      "/feed/"
+    ]
   },
   {
     "name": "卡托研究所",
     "category": "美国",
-    "domain": "cato.org"
+    "domain": "cato.org",
+    "catalogs": [
+      "/policy-analysis",
+      "/white-paper",
+      "https://humanprogress.org/blog-type/blog-post/feed/"
+    ]
   },
   {
     "name": "彼得森国际经济研究所（PIIE）",
     "category": "美国",
-    "domain": "piie.com"
+    "domain": "piie.com",
+    "catalogs": [
+      "/publications/working-papers",
+      "/publications/policy-briefs"
+    ]
   },
   {
     "name": "胡佛研究所",
     "category": "美国",
-    "domain": "hoover.org"
+    "domain": "hoover.org",
+    "catalogs": [
+      "/research"
+    ]
   },
   {
     "name": "全球发展中心（CGD）",
     "category": "美国",
-    "domain": "cgdev.org"
+    "domain": "cgdev.org",
+    "catalogs": [
+      "/publications"
+    ],
+    "reports": [
+      {
+        "link": "https://www.cgdev.org/sites/default/files/are-stablecoins-disrupting-remittance-market.pdf",
+        "catalog": "https://www.cgdev.org/publication/are-stablecoins-disrupting-remittance-market",
+        "title": "Are Stablecoins Disrupting the Remittance Market?",
+        "author": "Karen Mathiasen, Nico Martinez",
+        "publishedAt": "2026-12-17"
+      },
+      {
+        "link": "https://www.cgdev.org/sites/default/files/advancing-health-technology-assessment-hta-decentralized-health-systems-policy.pdf",
+        "catalog": "https://www.cgdev.org/publication/advancing-health-technology-assessment-hta-decentralized-health-systems-policy",
+        "title": "Advancing Health Technology Assessment (HTA) in Decentralized Health Systems: Policy Challenges and Roadmap to Institutionalization",
+        "author": "Adrian Gheorghe, Abha Mehndiratta, Kirti Tyagi, Somen Saha, Luciene Fontes Schluckebier Bonan, Michael Drummond",
+        "publishedAt": "2026-12-17"
+      }
+    ]
   },
   {
     "name": "查塔姆学会",
     "category": "英国",
-    "domain": "chathamhouse.org"
+    "domain": "chathamhouse.org",
+    "catalogs": [
+      "/path/83/feed.xml",
+      "/path/whatsnew.xml"
+    ]
   },
   {
     "name": "国际战略研究所（IISS）",
     "category": "英国",
-    "domain": "iiss.org"
+    "domain": "iiss.org",
+    "catalogs": [
+      "/research-paper/"
+    ],
+    "reports": [
+      {
+        "title": "Testing Preparedness and Forward Defence in Europe: a 2029 Scenario",
+        "author": "Ruben Stewart",
+        "link": "https://www.iiss.org/globalassets/media-library---content--migration/files/research-papers/2026/12/testing-preparedness-and-forward-defence-in-europe-a-2029-scenario/iiss_testing-preparedness-and-forward-defence-in-europe-a-2029-scenario_02122026.pdf",
+        "publishedAt": "2026-12-02"
+      }
+    ],
+    "deposits": [
+      {
+        "title": "Borderless Global Threats: Criminal Hubs and Regional Security in Southeast Asia",
+        "author": "Lea Ellmanns, Irene Mia, Erica Pepe, Michael Hart",
+        "publishedAt": "2026-10-22",
+        "link": "https://www.iiss.org/research-paper/2026/10/borderless-global-threats-criminal-hubs-and-regional-security-in-southeast-asia",
+        "pdf": "https://eu-asean.eu/wp-content/uploads/2026/10/EU-ABC_iiss_borderless-global-threats_criminal-hubs-and-regional-security-in-southeast-asia.pdf",
+        "sha256": "ec3f3ace9ea93dff617f5e77ab2e41599d5a3306bdd756499814c940b59d06dd"
+      }
+    ]
   },
   {
     "name": "皇家联合军种研究所（RUSI）",
     "category": "英国",
-    "domain": "rusi.org"
+    "domain": "rusi.org",
+    "catalogs": [
+      "/sitemap-0.xml"
+    ]
   },
   {
     "name": "海外发展研究所（ODI）",
     "category": "英国",
-    "domain": "odi.org"
+    "domain": "odi.org",
+    "catalogs": [
+      "/en/publications/"
+    ]
   },
   {
     "name": "斯德哥尔摩国际和平研究所（SIPRI）",
     "category": "欧洲大陆",
-    "domain": "sipri.org"
+    "domain": "sipri.org",
+    "catalogs": [
+      "/publications/search",
+      "/rss/combined.xml"
+    ]
   },
   {
     "name": "布鲁盖尔研究所",
     "category": "欧洲大陆",
-    "domain": "bruegel.org"
+    "domain": "bruegel.org",
+    "catalogs": [
+      "/publications"
+    ]
   },
   {
     "name": "基尔世界经济研究所（IfW）",
     "category": "欧洲大陆",
-    "domain": "kielinstitut.de"
+    "domain": "kielinstitut.de",
+    "catalogs": [
+      "/research/publications/kiel-working-papers/",
+      "/research/publications/kiel-policy-brief/",
+      "/research/publications/kiel-report/"
+    ]
   },
   {
     "name": "德国外交关系委员会（DGAP）",
     "category": "欧洲大陆",
-    "domain": "dgap.org"
+    "domain": "dgap.org",
+    "catalogs": [
+      "/en/publications"
+    ],
+    "home": "https://dgap.org/en",
+    "reports": [
+      {
+        "title": "Digital Transformation and Governance Gaps: Challenges for German Foreign and Development Policy. The Case of Serbia",
+        "author": "Alena Epifanova (ed.), Đorđe Krivokapić, Tanja Maksic",
+        "link": "https://dgap.org/system/files/article_pdfs/DGAP%20Report_No-12_DEC-2026_19pp_0.pdf",
+        "publishedAt": "2026-12"
+      }
+    ]
   },
   {
     "name": "德国国际与安全事务研究所（SWP）",
     "category": "欧洲大陆",
-    "domain": "swp-berlin.org"
+    "domain": "swp-berlin.org",
+    "catalogs": [
+      "/en/",
+      "/sitemap/publications/page/9/sitemap.xml"
+    ]
   },
   {
     "name": "德国发展与可持续性研究院（原DIE，现IDOS）",
     "category": "欧洲大陆",
-    "domain": "idos-research.de"
+    "domain": "idos-research.de",
+    "catalogs": [
+      "/en/publications/",
+      "/en/publications/policy-brief/",
+      "/en/rss2.xml"
+    ]
   },
   {
     "name": "法国国际关系研究所（IFRI）",
     "category": "欧洲大陆",
-    "domain": "ifri.org"
+    "domain": "ifri.org",
+    "catalogs": [
+      "/en/research/search-publications",
+      "https://politique-etrangere.com/",
+      "https://politique-etrangere.com/feed/"
+    ],
+    "reports": [
+      {
+        "title": "Texas is not for sale : les data centers, premier terrain de la régulation de l’IA ?",
+        "author": "Constance Bost",
+        "link": "https://www.ifri.org/sites/default/files/2026-12/ifri_bost_datacenters_2026.pdf",
+        "publishedAt": "2026-12-14"
+      }
+    ]
   },
   {
     "name": "罗伊研究所",
     "category": "亚太",
-    "domain": "lowyinstitute.org"
+    "domain": "lowyinstitute.org",
+    "catalogs": [
+      "/publications"
+    ]
   },
   {
     "name": "观察家研究基金会（ORF）",
     "category": "亚太",
-    "domain": "orfonline.org"
+    "domain": "orfonline.org",
+    "catalogs": [
+      "/content-type/issue-briefs",
+      "/content-type/special-reports",
+      "/content-type/occasional-paper"
+    ]
   },
   {
     "name": "中国社会科学院（CASS）",
     "category": "亚太",
-    "domain": "cass.cn"
+    "domain": "cass.cn",
+    "catalogs": [
+      "/xueshuchengguo/"
+    ]
   }
 ]

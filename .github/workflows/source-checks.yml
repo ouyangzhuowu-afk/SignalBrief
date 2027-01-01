@@ -24,6 +24,13 @@ jobs:
       - name: Offline tests
         run: python -B -m unittest discover -s tests -v --buffer
       - name: Check public sources without publishing or sending
+        env:
+          SIGNALBRIEF_SOURCE_AUDIT: '1'
         run: |
+          if ! command -v pdftotext >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends poppler-utils
+          fi
+          pdftotext -v
           python -B scripts/daily.py --date "$(TZ=Asia/Shanghai date +%F)" --hours 24 --output "$RUNNER_TEMP/briefs"
           test ! -f "$RUNNER_TEMP/briefs/incomplete"

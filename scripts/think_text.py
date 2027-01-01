@@ -6,6 +6,12 @@ from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit
 
 
+def hoover_document(link):
+    return (link.scheme == "https" and link.netloc == "hoover-s3-website.s3.us-west-2.amazonaws.com"
+            and link.path.startswith("/s3fs-public/research/docs/") and ".." not in link.path
+            and not link.query and link.path.lower().endswith(".pdf"))
+
+
 _VOID = set("area base br col embed hr img input link meta param source track wbr".split())
 _DROP = set("nav footer aside form iframe button svg style template noscript video audio".split())
 _SKIP = re.compile(
@@ -72,6 +78,10 @@ def _json_articles(raw):
         for item in graph:
             if not isinstance(item, dict):
                 continue
+            if isinstance(item.get("mainEntity"), dict):
+                main = item["mainEntity"]
+                if main.get("@type") in ("Article", "Report", "ScholarlyArticle", "Book"):
+                    yield main
             kind = str(item.get("@type", ""))
             if re.search(r"Article|BlogPosting|Report|WebPage|^Book$", kind, re.I):
                 yield item
@@ -155,10 +165,19 @@ class _Reader(HTMLParser):
 
     def _pdf(self, href):
         try:
+            if (urlsplit(self.url).hostname == "politique-etrangere.com"
+                    and href.startswith("http://politique-etrangere.com/wp-content/uploads/")):
+                href = "https:" + href[5:]
             link = urlsplit(urljoin(self.url, href))
             host = (urlsplit(self.url).hostname or "").removeprefix("www.")
             same_site = link.hostname == host or (link.hostname or "").endswith("." + host)
-            if (link.scheme == "https" and same_site and link.username is None
+            if host == "idos-research.de" and "/pdfs/publikationen/" not in link.path:
+                return
+            if host == "aei.org" and re.fullmatch(r"x\d+", link.query):
+                link = link._replace(query="")
+            if host == "hoover.org" and hoover_document(link):
+                self.pdf = link.geturl()
+            elif (link.scheme == "https" and same_site and link.username is None
                     and link.port in (None, 443)
                     and link.path.lower().endswith(".pdf")):
                 self.pdf = link.geturl()
@@ -271,6 +290,18 @@ def extract(html: str, url: str) -> dict:
                  or _date(meta.get("datepublished")) or _date(meta.get("citation_publication_date"))
                  or meta.get("time", ""))
     updated = _date(meta.get("article:modified_time")) or _date(schema.get("dateModified"))
+    host = (urlsplit(url).hostname or "").removeprefix("www.")
+    if host == "idos-research.de" and schema.get("headline"):
+        title = _clean(schema["headline"])
+    if host == "kielinstitut.de" and re.search(r"<time[^>]*>\s*\d{2}/\d{4}\s*</time>", html):
+        published = published[:7]
+    if host == "humanprogress.org" and meta.get("og:title"):
+        title = _clean(meta["og:title"])
+    if meta.get("citation_pdf_url"):
+        link = meta["citation_pdf_url"]
+        if link.startswith(("www." + host + "/", host + "/")):
+            link = "https://" + link
+        reader._pdf(link)
     body = reader.prose()
     if not author and "/xueshuchengguo/" in path:
         match = re.match(r"^([\u4e00-\u9fff]{2,5})（[^\n（）]{2,30}）\n", body)
@@ -282,13 +313,29 @@ def extract(html: str, url: str) -> dict:
     if not title or not path.strip("/") or _NONARTICLE.search(path) or _BLOCKED.search(title):
         return result
     result["pdf"] = reader.pdf
+    if host == "politique-etrangere.com":
+        if "dans son intégralité" in body:
+            body = ""
+        elif "Cette recension" in body[:80]:
+            body = body.split(">> S’abonner")[0].strip()
+            # The WordPress account belongs to the journal, not the reviewer.
+            byline = body.splitlines()[-1].split(" Chercheur")[0]
+            result["author"] = byline if len(byline) < 65 and "." not in byline else ""
+        else:
+            return result
     if body or reader.pdf:
         # A working paper can have a multi-paragraph abstract before its download.
         if not (reader.pdf and "/working-paper" in path and len(body) < 3000):
             result["text"] = body
         research = (re.search(r"/(?:working-papers?|policy-briefs?|research(?:[_-](?:reports|products))?"
-                              r"|reports?|xueshuchengguo|publikation)/", path, re.I)
+                              r"|reports?|research-papers|issue-brief|perspectives|insights-papers"
+                              r"|policy-analysis|white-paper|xueshuchengguo|publikation)/", path, re.I)
+                    or host in ("idos-research.de", "kielinstitut.de", "sipri.org", "ifri.org")
+                    and "/commentary/" not in path
+                    or host == "politique-etrangere.com" and reader.pdf
                     or re.search(r"^working papers?$|^scholarlyarticle$|^report$",
                                  str(schema.get("@type") or meta.get("og:type", "")), re.I))
         result["kind"] = "research" if research else "analysis"
+        if host == "politique-etrangere.com" and body:
+            result["kind"] = "review"
     return result

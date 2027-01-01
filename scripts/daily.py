@@ -120,6 +120,8 @@ def run(edition, sources, hours, date, output):
         think_research.enrich(raw, sources)
         detail = think_research.summary(raw)
         print("::notice::" + detail)
+        if os.getenv("SIGNALBRIEF_SOURCE_AUDIT") == "1":
+            think_research.audit(raw["deepResearch"])
     (output / f"{edition}.json").write_text(json.dumps(raw, ensure_ascii=False))
     title = "全球智库观察" if edition == "think" else "每日信号简报"
     stats = f"过去 {hours:g} 小时，{configured} 个来源，{len(feeds)} 个有更新，{total} 篇，{len(errors)} 个未核实"
@@ -133,8 +135,9 @@ def run(edition, sources, hours, date, output):
             if edition == "think":
                 print("\n### 官网正文与发布时间\n", detail, "\n", file=report)
                 for row in raw["deepResearch"]["coverage"]:
-                    print(f"- {row['name']} · 尝试 {row['tried']} · 正文 {row['bodies']}"
-                          f" · 窗口内首发 {row['current']}", file=report)
+                    print(f"- {row['name']} · 近期 {row['bodies']} · 首发 {row['current']}"
+                          f" · 往期或月度 {row['archive']} · 出版存档 {row['repository']}"
+                          f" · PDF {row['pdf']} · 官方项目或期刊 {row['project']}", file=report)
     if edition == "think":
         return sum(s["bodies"] > 0 for s in raw["deepResearch"]["coverage"]) >= 2 and not errors
     if total:
