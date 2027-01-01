@@ -1,0 +1,6 @@
+核对日期,期刊文章,官网与订阅发布时间同日,官网提取字符,订阅提取字符,官网文本 SHA256,订阅文本 SHA256,结论
+2027-01-01,https://politique-etrangere.com/2026/12/28/cyberdjihad-le-grand-recrutement/,是,3686,3686,03ae2114f25ac4976be86825b44cfba19caa80b245ab07a1e9e6896f5f41077c,03ae2114f25ac4976be86825b44cfba19caa80b245ab07a1e9e6896f5f41077c,提取文本相同
+2027-01-01,https://politique-etrangere.com/2026/12/23/mistaking-order-for-anarchy/,是,3697,3697,49dc7bb267dba34daf7793f77d16c08f52917b9910a0e18e37e2ca0ea5b3fd15,49dc7bb267dba34daf7793f77d16c08f52917b9910a0e18e37e2ca0ea5b3fd15,提取文本相同
+2027-01-01,https://politique-etrangere.com/2026/12/22/politique-etrangere-n-4-2026-note-de-tete-speciale-tech/,是,11633,11633,5300b040cee907e7b4264b545865036964e931f9a263d3b52689e07f9afd1b62,5300b040cee907e7b4264b545865036964e931f9a263d3b52689e07f9afd1b62,提取文本相同
+2027-01-01,https://politique-etrangere.com/2026/12/16/trump-une-tentation-francaise/,是,3449,3449,f02d611d66eabda7e691b227fd3eafe4826f0849038d3890661cb3fc21d0fd19,f02d611d66eabda7e691b227fd3eafe4826f0849038d3890661cb3fc21d0fd19,提取文本相同
+2027-01-01,https://politique-etrangere.com/2026/12/14/politique-etrangere-n-4-2026-note-de-tete-speciale-iran/,是,13672,13672,68ea0c7ffb4b7a6687989bdc96cd314ea38d59a32fb6c6610550852e0c546cc8,68ea0c7ffb4b7a6687989bdc96cd314ea38d59a32fb6c6610550852e0c546cc8,提取文本相同
